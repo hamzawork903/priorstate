@@ -1,0 +1,44 @@
+# secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# age private keys (the backup decryption key must never be committed)
+*age-key*.txt
+key.txt
+
+# dependencies and builds
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+.next/
+
+# logs and local data
+*.log
+*.sqlite
+*.db
+tmp/
+
+# local backup stores created while testing
+store/
+.store/
+
+# recordings and private test data
+recordings/
+*.wav
+*.mp3
+fixtures/private/
+
+# editor, OS and AI tool files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/settings.local.json
+
+# local working rules for the author's AI assistant; not part of the project
+CLAUDE.md
