@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeHubSpot } from "./fakes/hubspot.js";
 import { FakeS3 } from "./fakes/s3.js";
 import { EXIT_FAILED, EXIT_FINDINGS, EXIT_OK, main, type Io } from "../src/cli.js";
-import { ConfigError, parseConfig } from "../src/config.js";
+import { ConfigError, EXAMPLE_CONFIG, parseConfig } from "../src/config.js";
 
 const SLOW = 60_000;
 
@@ -592,4 +592,31 @@ describe("saas-backup prune", () => {
     },
     SLOW,
   );
+});
+
+describe("the example config", () => {
+  it("is itself a valid config", () => {
+    // `example-config` prints this and the README tells people to start from
+    // it. Shipping one the loader rejects wastes the first five minutes of
+    // everyone who tries the tool, and a clean-clone test found exactly that.
+    const config = parseConfig(EXAMPLE_CONFIG, {
+      env: {
+        HUBSPOT_TOKEN: "token",
+        JIRA_API_TOKEN: "token",
+        ALERT_WEBHOOK_URL: "https://example.invalid/hook",
+      },
+    });
+
+    expect(config.connectors).toHaveLength(2);
+  });
+
+  it("names every environment variable it expects, and nothing else", () => {
+    const referenced = [...JSON.stringify(EXAMPLE_CONFIG).matchAll(/\$\{([A-Z_]+)\}/g)].map(
+      (m) => m[1],
+    );
+
+    expect(new Set(referenced)).toEqual(
+      new Set(["HUBSPOT_TOKEN", "JIRA_API_TOKEN", "ALERT_WEBHOOK_URL"]),
+    );
+  });
 });

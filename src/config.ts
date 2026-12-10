@@ -85,7 +85,12 @@ export const configSchema = z.object({
       /** age public keys. The backup host needs only these, never a private key. */
       recipients: z.array(z.string()).default([]),
       /** Path to the age private key, needed only to read a backup back. */
-      identityFile: z.string().optional(),
+      /**
+       * Null and absent both mean "no private key on this host", which is the
+       * normal case: a backup host writes with the public key and never needs
+       * to read. The example config writes `null` to show the slot exists.
+       */
+      identityFile: z.string().min(1).nullish(),
     })
     .optional(),
   connectors: z.array(connectorConfigSchema).nonempty(),
