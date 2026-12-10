@@ -199,11 +199,12 @@ Rules every connector follows:
   - Limits (verified): search returns at most 10,000 results per query, up to 200 per page, and five requests per second per account.
   - Newly changed records may take a few moments to appear in search.
 - *Working round the 10,000 cap:* when a query reaches 10,000 results, the connector restarts the search from the last timestamp it saw, de-duplicating by id and version. A cursor overlap of a few minutes covers search lag.
-- *Full listing:* the list endpoint pages through every id of a type (to verify: no 10,000 cap on list endpoints in the 2026-03 API). This runs on a schedule (default daily) and on the first run.
-- *Deletions:*
-  - Search never returns archived records (verified).
-  - Deletions are found by comparing the full id listing with the index. Then, where the API allows it, they are confirmed against archived records, with their archive time (to verify: the `archived=true` option on 2026-03 list endpoints).
-- *Who changed it:* property history (`propertiesWithHistory`, to verify in 2026-03) gives the source of each value change, such as a user, an integration or an import. Stage 1 requests history only for records flagged by the change detector, to save quota.
+- *Full listing:* `GET /crm/objects/2026-03/<type>` pages through every record with the `after` cursor (verified in the 2026-03 OpenAPI spec: cursor paging, no 10,000 cap; that cap applies to search only). It also accepts `associations`, `properties` and `propertiesWithHistory`. This runs on a schedule (default daily) and on the first run.
+- *Deletions (verified, and the design depends on this):*
+  - Search never returns archived records.
+  - The list and get endpoints take `archived=true`, and every object carries `archived` and `archivedAt`. So deleted records can be listed directly, with the time they were deleted, rather than inferred.
+  - The connector does both: it compares the full id listing with the index to find what disappeared, then lists archived records to confirm each one and record `archivedAt`. A record that is missing but not archived is reported as `missing`, not `deleted`, because it may have been merged or permanently deleted.
+- *Who changed it (verified):* `propertiesWithHistory` returns each value with `timestamp`, `sourceType`, `sourceId` and `sourceLabel`, which identifies a user, an integration or an import. This is what the bulk-overwrite and actor-spike detectors use. It reduces the number of objects returned per request, so stage 1 requests history only for records the detectors flag.
 
 ### 7.4 Jira Cloud connector
 
@@ -353,7 +354,7 @@ Exit codes distinguish success, success with alerts, incomplete run, and failure
 
 ## 11. Configuration and secrets
 
-- One YAML or JSON config file describes connectors, scopes (which HubSpot objects, which Jira projects), schedule-related settings (full listing interval), store, encryption recipients, detectors and alert channels.
+- One JSON config file describes connectors, scopes (which HubSpot objects, which Jira projects), schedule-related settings (full listing interval), store, encryption recipients, detectors and alert channels.
 - **Secrets never go in the config file.** Tokens and SMTP passwords come from environment variables or a file path (for Docker and Kubernetes secrets). `check` refuses to run if a secret appears in the config.
 - A JSON Schema for the config is published, and the config is validated on every start.
 
@@ -416,14 +417,21 @@ All licences are to be confirmed in week 1; anything outside MIT, Apache-2.0 or 
 | Need | Candidate | Licence (to verify) |
 |---|---|---|
 | S3 | `@aws-sdk/client-s3` | Apache-2.0 |
-| Encryption | `age-encryption` (TypeScript), or the `age` binary | BSD-3-Clause expected |
-| CLI parsing | `commander` | MIT |
-| Config validation | `zod` | MIT |
-| Logging | `pino` | MIT |
-| Email | `nodemailer` | MIT-0 expected. Not on the allowed list as written; needs a decision or a different library |
-| Tests | `vitest` | MIT |
+| Encryption | `age-encryption` 0.3.1 | BSD-3-Clause (verified) |
+| CLI parsing | `commander` 15 | MIT (verified) |
+| Config validation | `zod` 4 | MIT (verified) |
+| Logging | `pino` 10 | MIT (verified) |
+| Tests | `vitest` 5, `fast-check` 4 | MIT (verified) |
+| Build and types | `typescript` 7, `tsx`, `@types/node`, `eslint` 10, `typescript-eslint` | Apache-2.0 and MIT (verified) |
 
 HTTP uses the built-in `fetch`. No vendor SDKs.
+
+**Two libraries were rejected on licence grounds (checked on npm, 9 December 2026):**
+
+- `yaml` is ISC, which is outside the allowed MIT, Apache-2.0 and BSD list. **The config file is JSON**, validated with `zod`, which also gives a published JSON Schema for free.
+- `nodemailer` is MIT-0, also outside the list as written. **v0.1 sends alerts by webhook only.** Email needs either a decision to allow MIT-0 or an SMTP client written against Node's `net` and `tls` modules, which is deferred to v0.3.
+
+Runtime: Node.js 24 (current LTS line). `age-encryption` brings five `@noble` and `@scure` packages, all MIT, and they are the only third-party code that touches record bytes.
 
 ## 17. Risks
 
@@ -438,15 +446,24 @@ HTTP uses the built-in `fetch`. No vendor SDKs.
 | Atlassian widens its backup add-on to all plans | Jira half less needed | HubSpot is first for this reason; the alert value remains |
 | Vendor API terms on bulk export and storage | Legal risk | Read HubSpot's and Atlassian's API terms before the first release |
 
-## 18. Facts to verify before code depends on them
+## 18. Facts to verify
 
-1. HubSpot 2026-03 list endpoints: no 10,000 cap, and an `archived=true` option for deleted records.
-2. HubSpot property history in the 2026-03 API, and its cost in quota.
-3. HubSpot associations endpoints under date-based versioning, since v4 is unsupported from March 2027.
-4. Rate limits that apply to HubSpot service keys.
-5. Whether Atlassian offers scoped, read-only API tokens for Jira Cloud.
-6. Status of Jira's changelog bulk fetch endpoint, and the outcome of RFC-160 on audit records.
-7. Conditional-write support on S3, R2, B2 and MinIO.
-8. Licences of `age-encryption` and `nodemailer`.
-9. HubSpot and Atlassian API terms on storing exported data.
-10. Whether Rewind or ProBackup alert on mass changes. This changes how the README positions the alert: "unique" or "open and self-hosted".
+### Verified on 9 December 2026
+
+Read in HubSpot's own 2026-03 OpenAPI specification (`GET /crm/objects/2026-03/contacts` and `/{contactId}`):
+
+1. **List endpoints take `archived=true`**, and every object carries `archived` and `archivedAt`. Deleted records can be listed directly with their deletion time. *The design's deletion detection depends on this and now holds.*
+2. **List endpoints page with an `after` cursor** and take `associations`, `properties` and `propertiesWithHistory`. No 10,000 cap applies to them; that limit is search-only.
+3. **`propertiesWithHistory` returns `timestamp`, `sourceType`, `sourceId` and `sourceLabel` per value.** This gives the actor behind each change, which the bulk-overwrite and actor-spike detectors need. It reduces the objects returned per request, so it is requested only for flagged records.
+4. **Dependency licences** (npm registry): `age-encryption` 0.3.1 is BSD-3-Clause; `commander`, `zod`, `pino`, `vitest`, `fast-check` and `tsx` are MIT; `typescript` 7 is Apache-2.0; `@aws-sdk/client-s3` is Apache-2.0. `yaml` is ISC and `nodemailer` is MIT-0, both outside the allowed list; see section 16 for what replaced them.
+
+### Still to verify
+
+5. The maximum `limit` on 2026-03 list endpoints, and how far `propertiesWithHistory` reduces it.
+6. HubSpot associations under date-based versioning, since the v4 associations API is unsupported from March 2027.
+7. Rate limits that apply to HubSpot service keys specifically.
+8. Whether Atlassian offers scoped, read-only API tokens for Jira Cloud.
+9. Status of Jira's changelog bulk fetch endpoint, and the outcome of RFC-160 on audit records.
+10. Conditional-write support on S3, R2, B2 and MinIO, for the lock.
+11. HubSpot and Atlassian API terms on storing exported data.
+12. **Whether Rewind or ProBackup alert on mass changes.** This decides whether the README can call the alerts unique or only "open and self-hosted". The most important open item.
