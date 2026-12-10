@@ -233,6 +233,18 @@ export interface PruneResult {
  * `verify` reports an unrecorded missing file, which is what should happen.
  */
 export async function applyPrune(store: Store, plan: PrunePlan, tool: string): Promise<PruneResult> {
+  const recordPath = prunePath(plan.prunedAt);
+
+  // Checked before anything is deleted. A prune record is named for the second
+  // it was written, so two prunes in one second would see the second overwrite
+  // the first and leave its deletions unrecorded for ever.
+  if (await store.backend.has(recordPath)) {
+    throw new Error(
+      `a prune record already exists at ${recordPath}; two prunes in the same second would ` +
+        "overwrite it and lose the record of what the first one removed",
+    );
+  }
+
   const removed: PruneRecord["removed"] = [];
   const failed: { path: string; detail: string }[] = [];
 
@@ -262,9 +274,8 @@ export async function applyPrune(store: Store, plan: PrunePlan, tool: string): P
     removed,
   };
 
-  const path = prunePath(plan.prunedAt);
-  await store.backend.put(path, toJsonBytes(record));
-  return { removed: removed.length, failed, recordPath: path };
+  await store.backend.put(recordPath, toJsonBytes(record));
+  return { removed: removed.length, failed, recordPath };
 }
 
 async function lastPrune(store: Store): Promise<{ id: string; hash: string } | undefined> {
@@ -311,6 +322,16 @@ export async function prunedPaths(store: Store): Promise<{
         detail: error instanceof Error ? error.message : String(error),
       });
       continue;
+    }
+
+    // The oldest record left names one older than itself, so the one it names
+    // was removed. Without this check, deleting the first prune record would
+    // leave a chain that verifies.
+    if (expectedPrevious === undefined && record.previousPruneId !== null) {
+      problems.push({
+        path: recordPath,
+        detail: `names an earlier prune ${record.previousPruneId}, which is no longer in the store`,
+      });
     }
 
     if (expectedPrevious !== undefined && record.previousPruneHash !== expectedPrevious.hash) {

@@ -326,3 +326,56 @@ async function fileHash(path: string): Promise<string> {
 async function fileSize(path: string): Promise<number> {
   return (await store.backend.get(path)).length;
 }
+
+describe("tampering with the prune history", () => {
+  async function twoPrunes(): Promise<void> {
+    for (const day of [0, 10, 95]) await put("1", { v: day }, day);
+    await applyPrune(
+      store,
+      await planPrune({ store, policy: { keepVersionsForDays: 30 }, now: () => at(100) }),
+      "test",
+    );
+    await applyPrune(
+      store,
+      await planPrune({ store, policy: { keepVersionsForDays: 30 }, now: () => at(200) }),
+      "test",
+    );
+  }
+
+  it("notices the first prune record being deleted outright", async () => {
+    await twoPrunes();
+
+    const paths: string[] = [];
+    for await (const path of store.backend.list("prunes")) paths.push(path);
+    await store.backend.delete(paths.sort()[0]!);
+
+    const pruned = await prunedPaths(store);
+
+    // The remaining record names a prune older than itself. Without that
+    // check, destroying the evidence would leave a chain that verifies.
+    expect(pruned.problems).toHaveLength(1);
+    expect(pruned.problems[0]?.detail).toContain("no longer in the store");
+  });
+
+  it("refuses to overwrite a prune record written in the same second", async () => {
+    for (const day of [0, 10, 95]) await put("1", { v: day }, day);
+    const plan = await planPrune({
+      store,
+      policy: { keepVersionsForDays: 30 },
+      now: () => at(100),
+    });
+    await applyPrune(store, plan, "test");
+
+    for (const day of [101, 102, 300]) await put("2", { v: day }, day);
+    const second = await planPrune({
+      store,
+      policy: { keepVersionsForDays: 30 },
+      now: () => at(100),
+    });
+
+    // Same second, so the record would land on the first one and the first
+    // prune's deletions would go unrecorded for ever. Checked before anything
+    // is deleted, so nothing is lost by refusing.
+    await expect(applyPrune(store, second, "test")).rejects.toThrow(/already exists/);
+  });
+});
