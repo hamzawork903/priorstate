@@ -1,8 +1,44 @@
 # Plan: building saas-backup
 
-**Draft, 9 December 2026. Needs approval before any code is written.**
+**Written 9 December 2026. Progress updated as work lands.**
 
 The design is in [DESIGN.md](DESIGN.md). This file covers the order of work, what each release contains, and how long it should take at about 8 hours a week.
+
+## Where this is now
+
+Stage 0 and Stage 1 are done, apart from two items that need things this
+machine does not have. Stage 2 is next.
+
+| Stage | State |
+|---|---|
+| Stage 0: before code | **Done.** DESIGN.md section 18 worked through; two findings changed the project, see below |
+| Stage 1: v0.1 | **Done except for a live test.** Store, encryption, HubSpot connector, run loop, five detectors, reports, webhook alerts, S3 backend, CLI, Docker image, 365 tests |
+| Going public | Not started. gitleaks runs on every commit and over history in CI; `CONTRIBUTING.md`, `SECURITY.md` and issue templates are written |
+| Stage 2: v0.2 Jira | Next |
+
+Two things in Stage 1 are not done and cannot be done here:
+
+- **A run against a real HubSpot portal.** Needs a developer account and a
+  token. Everything is tested against a fake built from HubSpot's published
+  specification, which cannot catch what the specification gets wrong.
+- **A run against a real S3 bucket.** The SigV4 implementation is tested
+  against a fake that re-signs with the same code, so the tests prove internal
+  consistency, not that AWS would accept the signature.
+
+Both are recorded in DESIGN.md section 18 and stated in the README. Neither
+should be claimed as working until someone does it.
+
+Two findings from Stage 0 changed the project:
+
+- **ProBackup already alerts on mass changes.** The prior-art verdict was
+  wrong on its most load-bearing point. The claim is now "the first open,
+  self-hosted tool to do this". See the correction in PRIOR-ART.md.
+- **Conditional writes vary across S3-compatible stores.** Resolved by probing
+  the bucket at open time rather than keeping a compatibility list.
+
+One planned item was dropped after measurement: the index checkpoint. A
+benchmark (`scripts/bench.ts`) showed the steady-state run is already fast and
+the first run's cost is all in writes, which an index would not help.
 
 ## Principles
 
@@ -96,10 +132,28 @@ Add about 25% for things going wrong: v0.1 by week 7 or 8, v0.4 in about six mon
 - `CHANGELOG.md` entry; semantic version tag.
 - No secrets in history (gitleaks clean).
 
-## Decisions needed from you
+## Decisions taken
 
-1. **Name.** `saas-backup` is a working name. A name should not overclaim (it covers two apps, not "all SaaS").
-2. **HubSpot before Jira?** Recommended for the reasons above. Jira first would show better to engineers, who use Jira more than HubSpot.
-3. **Email library.** `nodemailer` is MIT-0, which is more permissive than MIT but not on the allowed list as written. Allow MIT-0, or ship webhook-only alerts in v0.1 (recommended) and decide later.
-4. **Live tests in CI.** Keep live tests manual (recommended), or store test-account tokens as GitHub secrets for a nightly run.
-5. **Restore scope.** Is HubSpot bulk revert in v0.4 the right first restore, or should a basic restore move earlier, before going public?
+These were open questions at the start of Stage 0. Each is settled below, with
+the reason, so a later change is a deliberate reversal rather than a drift.
+
+1. **Name.** Keep `saas-backup` for now. It is plain and it does not promise
+   coverage the tool does not have, as long as the README keeps saying which
+   two applications are supported. Revisit before the npm publish, not before.
+2. **HubSpot before Jira.** Settled: HubSpot first. HubSpot has no maintained
+   open-source backup, and its recycle bin does not undo bulk overwrites, which
+   is the case the alerts exist for. Jira already has small open-source backup
+   tools, so going there first would be the less useful half of the work.
+3. **Email library.** Webhook-only alerts in v0.1. No email dependency is added
+   and the MIT-0 question does not need answering yet. Email moves to v0.3,
+   where it is weighed against simply posting to a webhook relay.
+4. **Live tests in CI.** Manual. Storing a vendor token as a GitHub secret puts
+   a live credential in the blast radius of every workflow change in a repo
+   that is about to go public. The live run is a release step a human does,
+   recorded in the release notes as counts only.
+5. **Restore scope.** No restore before going public. v0.1 claims to keep a
+   copy you own in a documented format and to tell you when something bad
+   happened; `restore` exits non-zero saying it is not implemented, which is
+   honest and cheap. HubSpot bulk revert stays in v0.4, because writing back
+   needs the conflict check and separate write credentials to be safe, and
+   half of that is worse than none of it.
