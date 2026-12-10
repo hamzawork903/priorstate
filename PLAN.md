@@ -6,17 +6,22 @@ The design is in [DESIGN.md](DESIGN.md). This file covers the order of work, wha
 
 ## Where this is now
 
-Stage 0 and Stage 1 are done, apart from two items that need things this
-machine does not have. Stage 2 is next.
+Stages 0, 1 and 2 are written and tested. What is outstanding in each is a run
+against a real account, which this machine has no credentials for and must not
+be claimed without.
 
 | Stage | State |
 |---|---|
 | Stage 0: before code | **Done.** DESIGN.md section 18 worked through; two findings changed the project, see below |
 | Stage 1: v0.1 | **Done except for a live test.** Store, encryption, HubSpot connector, run loop, five detectors, reports, webhook alerts, S3 backend, CLI, Docker image, 365 tests |
 | Going public | Not started. gitleaks runs on every commit and over history in CI; `CONTRIBUTING.md`, `SECURITY.md` and issue templates are written |
-| Stage 2: v0.2 Jira | Next |
+| Stage 2: v0.2 Jira | **Code done, live test outstanding.** Jira connector with a fake Jira site, attachments, configuration snapshots, `diff` and `export`, 428 tests |
 
-Two things in Stage 1 are not done and cannot be done here:
+Three things are not done and cannot be done here:
+
+- **A run against a real Jira site.** Needs an Atlassian account and an API
+  token. Two Jira behaviours the documentation does not settle are coded
+  defensively rather than assumed; see DESIGN.md items 15 to 18.
 
 - **A run against a real HubSpot portal.** Needs a developer account and a
   token. Everything is tested against a fake built from HubSpot's published
@@ -91,12 +96,18 @@ the first run's cost is all in writes, which an index would not help.
 
 ### Stage 2: v0.2 Jira (weeks 8 to 11, about 32 hours)
 
-| Week | Work |
-|---|---|
-| 8 | Jira fake server: `search/jql` with `nextPageToken`, minute-level JQL dates, changelog, attachments |
-| 9 | Jira connector: incremental search with overlap, issue fields, comments, worklogs, links |
-| 10 | Changelog (bulk fetch with per-issue fallback), attachments as blobs, full id listing and "missing" detection, optional audit-record confirmation |
-| 11 | `diff` and `export`. Live test against a free Jira site with synthetic issues. Docs. **v0.2.0** |
+| Week | Work | State |
+|---|---|---|
+| 8 | Jira fake server: `search/jql` with `nextPageToken`, minute-level JQL dates, changelog, attachments | Done |
+| 9 | Jira connector: incremental search with overlap, issue fields, comments, worklogs, links | Done |
+| 10 | Changelog (bulk fetch with per-issue fallback), attachments as blobs, full id listing and "missing" detection | Done. Audit-record confirmation was dropped: it is Premium-only and would make the tool's honesty about deletions depend on the plan someone is paying for |
+| 11 | `diff` and `export`. Live test against a free Jira site with synthetic issues. Docs. **v0.2.0** | `diff`, `export` and docs done; the live test is still outstanding |
+
+Two things came out of this stage that were not planned. The run loop never
+stored attachments or configuration, though the format spec described both, so
+a HubSpot backup had been quietly storing no pipelines or property definitions
+since the start. And listing record ids returned encoded path segments, which
+would have reported any record with an unusual id as deleted on every run.
 
 ### Stage 3: v0.3 quieter alerts (weeks 12 to 14, about 24 hours)
 

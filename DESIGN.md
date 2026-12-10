@@ -480,14 +480,42 @@ Read in HubSpot's own 2026-03 OpenAPI specification (`GET /crm/objects/2026-03/c
     documentation, so that distinction is recorded as unconfirmed rather than
     used as a differentiator.
 
+15. **Jira Cloud has no way to list deleted issues.** Checked 9 December 2026.
+    There is no issue-level trash and no deleted-issue endpoint; the only
+    trash Atlassian documents is at project level
+    (`/rest/api/3/project/search?status=deleted`, 60 days). A request for a
+    native issue recycle bin was rejected. *So the connector declares
+    `listsDeleted: false` and every Jira deletion is recorded as "missing".
+    Jira also answers `404` both for an issue that is gone and for one the
+    account cannot see, which is the second reason not to call it confirmed.*
+    Evidence is community answers and Atlassian's project-trash
+    documentation, not a statement in the REST reference that the endpoint
+    does not exist — an absence is hard to cite. If one appears, this becomes
+    a capability change and nothing else.
+
+16. **JQL datetimes have minute precision and carry no timezone.** Accepted
+    formats are `yyyy/MM/dd HH:mm`, `yyyy-MM-dd HH:mm` and the date-only
+    forms; seconds are a syntax error. The value is read in the authenticated
+    account's timezone, while `updated` comes back in UTC. *So the connector
+    reads the account's timezone from `/rest/api/3/myself`, formats the cursor
+    in it with `Intl`, rewinds by the search lag and then floors to the
+    minute, so every rounding error reads too much rather than too little.
+    `check` also warns when this machine's clock disagrees with Jira's, since
+    the rewind assumes they roughly agree.* An unquoted number is documented
+    as milliseconds since the epoch, which would sidestep the whole problem;
+    that is documented for JQL's field syntax generally rather than for
+    `updated`, so it is not relied on.
+
 ### Still to verify
 
 5. The maximum `limit` on 2026-03 list endpoints, and how far `propertiesWithHistory` reduces it.
 6. HubSpot associations under date-based versioning, since the v4 associations API is unsupported from March 2027.
 7. Rate limits that apply to HubSpot service keys specifically.
 8. Whether Atlassian offers scoped, read-only API tokens for Jira Cloud.
-9. Status of Jira's changelog bulk fetch endpoint, and the outcome of RFC-160 on audit records.
+9. Status of Jira's changelog bulk fetch endpoint, and the outcome of RFC-160 on audit records. *Partly settled: `POST /rest/api/3/changelog/bulkfetch` exists, takes `issueIdsOrKeys` and returns `issueChangeLogs`, and was marked experimental, with at least one report of a 404 on a site that should have had it. The connector treats a 404 as a fact about the site and falls back to one request per issue. Its page-size cap is not documented and a related v2 bug reported duplicate results at low `maxResults`, so no page size is assumed.*
 11. HubSpot and Atlassian API terms on storing exported data.
+17. **Whether the enhanced search endpoint's last page is signalled by `isLast`, by the absence of `nextPageToken`, or both.** Atlassian's reference pages could not be read (they render client-side), and third-party sources disagree. The connector stops on either signal. A reported fault where the endpoint returns the *same* token twice is treated as a vendor fault and stops the type with a clear message, rather than looping forever.
+18. **Whether a run against a real Jira site matches the fake**, as item 14 asks for HubSpot.
 13. **Whether the SigV4 implementation produces signatures AWS accepts.** The
     fake S3 re-signs with the same code, so the tests prove internal
     consistency, not compatibility. Only a run against a real endpoint settles
