@@ -154,6 +154,8 @@ export const connectorStateSchema = z.object({
   cursors: z.record(z.string(), z.string()),
   /** Per type: when every id was last listed, which is how deletions are found. */
   lastFullListing: z.record(z.string(), isoTimestamp).optional(),
+  /** Per type: when the vendor's own list of deletions was last read. */
+  lastDeletionScan: z.record(z.string(), isoTimestamp).optional(),
   vendor: z.record(z.string(), z.unknown()).optional(),
 });
 export type ConnectorState = z.infer<typeof connectorStateSchema>;
