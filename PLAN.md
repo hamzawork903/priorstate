@@ -88,11 +88,28 @@ the first run's cost is all in writes, which an index would not help.
 
 ### Going public (week 7, about 8 hours)
 
-- gitleaks over the full history.
-- `CONTRIBUTING.md`, `SECURITY.md`, issue templates.
-- Clone into an empty folder and follow the README from scratch.
-- Re-run the prior-art searches and update PRIOR-ART.md and the README's dated related-work section.
-- Publish to npm and the container registry, only when you ask for it.
+| Step | State |
+|---|---|
+| gitleaks over the full history | Done, 9 December 2026: 30 commits scanned, no leaks |
+| `CONTRIBUTING.md`, `SECURITY.md`, issue templates | Done, plus `CONNECTORS.md` |
+| Clone into an empty folder and follow the README from scratch | Done, and it found two real faults — see below |
+| Re-run the prior-art searches | Partly: the ProBackup correction is in. Worth redoing closer to the day |
+| Publish to npm and the container registry | Not done, and not to be done without being asked |
+
+The clean-clone test earned its place on first use:
+
+- **The storage layer was never committed.** `.gitignore` carried `store/` for
+  the local stores created while testing, and an unanchored pattern matches a
+  directory at any depth, so it also matched `src/store/`. Seven files were
+  missing from the repository and nothing noticed, because every build and
+  test here ran against the working tree. The repo did not build from a clone.
+- **The example config was invalid.** `example-config` printed
+  `"identityFile": null` and the loader rejected null, so the README's own
+  second command failed.
+
+Both are fixed, with a test for the second. A fresh clone now installs,
+builds, passes 451 tests, and runs `example-config`, `keygen`, `init`, `runs`,
+`verify` and `export`. Everything past that needs a real credential.
 
 ### Stage 2: v0.2 Jira (weeks 8 to 11, about 32 hours)
 
