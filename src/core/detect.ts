@@ -80,6 +80,11 @@ export interface Thresholds {
   bulkOverwriteShare: number;
   bulkOverwriteConcentration: number;
   unusualVolumeFactor: number;
+  /**
+   * Below this many changes, the volume detector says nothing however large
+   * the multiple. Five times a quiet day is still a quiet day.
+   */
+  unusualVolumeMinChanges: number;
   actorSpikeShare: number;
   actorSpikeMinChanges: number;
   /** A run is late once this long has passed since the last complete one. */
@@ -93,6 +98,7 @@ export const DEFAULT_THRESHOLDS: Thresholds = {
   bulkOverwriteShare: 0.1,
   bulkOverwriteConcentration: 0.8,
   unusualVolumeFactor: 5,
+  unusualVolumeMinChanges: 50,
   actorSpikeShare: 0.8,
   actorSpikeMinChanges: 100,
   expectedIntervalMs: 24 * 60 * 60 * 1000,
@@ -110,6 +116,13 @@ export interface AllowLists {
 /** Four weeks of history before a baseline is trusted. */
 export const BASELINE_MIN_RUNS = 4;
 export const BASELINE_WINDOW_MS = 28 * 24 * 60 * 60 * 1000;
+
+/**
+ * Same-weekday runs needed before the baseline is split by weekday. Three,
+ * because 28 days of a daily schedule gives four of each weekday and a single
+ * skipped run should not throw the comparison back to an all-days median.
+ */
+export const WEEKDAY_MIN_RUNS = 3;
 
 export interface DetectOptions {
   run: RunSummary;
@@ -258,20 +271,36 @@ function unusualVolume(
   history: readonly RunSummary[],
   t: Thresholds,
 ): Finding[] {
+  const changed = type.created + type.updated;
+
+  // A quiet Sunday has a baseline of two changes, and six of them is not an
+  // incident. Without a floor this detector spends its credibility on noise.
+  if (changed < t.unusualVolumeMinChanges) return [];
+
   const cutoff = run.startedAt.getTime() - BASELINE_WINDOW_MS;
-  const past = history
+  const comparable = history
     .filter((h) => h.status === "complete" && h.startedAt.getTime() >= cutoff)
-    .map((h) => h.types.find((x) => x.type === type.type))
-    .filter((x): x is TypeSummary => x !== undefined)
-    .map((x) => x.created + x.updated);
+    .map((h) => ({ at: h.startedAt, type: h.types.find((x) => x.type === type.type) }))
+    .filter((h): h is { at: Date; type: TypeSummary } => h.type !== undefined);
+
+  // Weekdays first, because a weekly import makes every Monday look like an
+  // incident against an all-days median, and makes a real Sunday incident
+  // disappear into one. UTC, so the finding does not depend on the timezone
+  // of whichever machine happened to run the backup.
+  const weekday = run.startedAt.getUTCDay();
+  const sameWeekday = comparable.filter((h) => h.at.getUTCDay() === weekday);
+
+  const useWeekday = sameWeekday.length >= WEEKDAY_MIN_RUNS;
+  const past = (useWeekday ? sameWeekday : comparable).map((h) => h.type.created + h.type.updated);
 
   // A baseline from two runs is noise. Without enough history this detector
   // says nothing rather than guessing.
-  if (past.length < BASELINE_MIN_RUNS) return [];
+  if (past.length < (useWeekday ? WEEKDAY_MIN_RUNS : BASELINE_MIN_RUNS)) return [];
 
   const usual = median(past);
-  const changed = type.created + type.updated;
   if (usual === 0 || changed < usual * t.unusualVolumeFactor) return [];
+
+  const basis = useWeekday ? `${DAY_NAMES[weekday] ?? "same-weekday"} runs` : "runs";
 
   return [
     {
@@ -279,21 +308,33 @@ function unusualVolume(
       severity: changed >= usual * t.unusualVolumeFactor * 2 ? "warning" : "info",
       summary:
         `${String(changed)} ${type.type} changed in this run; the median of the last ` +
-        `${String(past.length)} runs is ${String(usual)}.`,
+        `${String(past.length)} ${basis} is ${String(usual)}.`,
       connector: run.connector,
       type: type.type,
       evidence: {
         changed,
         medianOfPastRuns: usual,
         runsCompared: past.length,
+        baseline: useWeekday ? "same weekday" : "all runs",
         factor: round(changed / usual),
         threshold: t.unusualVolumeFactor,
+        minimumChanges: t.unusualVolumeMinChanges,
       },
       examples: type.changedIds.slice(0, 10),
       usedBaseline: true,
     },
   ];
 }
+
+const DAY_NAMES = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+] as const;
 
 /**
  * Actor spike: one actor made nearly all of a run's changes.

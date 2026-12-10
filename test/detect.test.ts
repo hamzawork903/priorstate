@@ -342,6 +342,71 @@ describe("unusual volume", () => {
     });
     expect(find(findings, "unusual-volume")).toBeUndefined();
   });
+
+  it("says nothing about a small number of changes, however large the multiple", () => {
+    // Five times a quiet day is still a quiet day. Without a floor, a Sunday
+    // baseline of two changes makes twelve of them an incident, and a
+    // detector that cries wolf on twelve records gets muted.
+    const findings = detect({
+      run: run({ types: [type({ type: "contacts", updated: 40 })] }),
+      history: history([2, 2, 2, 2, 2]),
+    });
+    expect(find(findings, "unusual-volume")).toBeUndefined();
+  });
+
+  /** Runs on the same weekday as the run under test, one week apart. */
+  function weeklyHistory(counts: number[], offsetDays = 0): RunSummary[] {
+    const week = 7 * 24 * 60 * 60 * 1000;
+    return counts.map((changed, i) => {
+      const at = new Date(RUN_START.getTime() - (i + 1) * week - offsetDays * 24 * 60 * 60 * 1000);
+      return run({
+        runId: `weekly-${String(offsetDays)}-${String(i)}`,
+        startedAt: at,
+        finishedAt: new Date(at.getTime() + 300_000),
+        types: [type({ type: "contacts", updated: changed })],
+      });
+    });
+  }
+
+  it("compares a Wednesday against other Wednesdays", () => {
+    // Every Wednesday is a big import day; every other day is quiet. Against
+    // an all-days median this ordinary Wednesday looks like an incident.
+    const findings = detect({
+      run: run({ types: [type({ type: "contacts", updated: 3000 })] }),
+      history: [
+        ...weeklyHistory([3000, 3100, 2900]),
+        ...weeklyHistory([100, 110, 90], 1),
+        ...weeklyHistory([100, 110, 90], 2),
+      ],
+    });
+
+    expect(find(findings, "unusual-volume")).toBeUndefined();
+  });
+
+  it("still catches a real spike on a quiet weekday", () => {
+    const findings = detect({
+      run: run({ types: [type({ type: "contacts", updated: 3000 })] }),
+      history: [
+        ...weeklyHistory([100, 110, 90]),
+        ...weeklyHistory([3000, 3100, 2900], 1),
+      ],
+    });
+
+    const finding = find(findings, "unusual-volume");
+    expect(finding).toBeDefined();
+    expect(finding?.evidence.baseline).toBe("same weekday");
+    expect(finding?.summary).toContain("Wednesday runs");
+  });
+
+  it("falls back to all runs when there are too few of the same weekday", () => {
+    const findings = detect({
+      run: run({ types: [type({ type: "contacts", updated: 31_000 })] }),
+      history: history([2000, 1900, 2100, 2000, 2200]),
+    });
+
+    const finding = find(findings, "unusual-volume");
+    expect(finding?.evidence.baseline).toBe("all runs");
+  });
 });
 
 describe("actor spike", () => {

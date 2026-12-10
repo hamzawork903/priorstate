@@ -26,6 +26,14 @@ v0.1.0; when it does, the change will be listed here.
 - **Configuration snapshots.** Written under `config/<connector>/<fetchedAt>/`
   as the format already specified; nothing wrote them before. An identical
   snapshot is not written again.
+- **Volume baselines by weekday.** Once three runs on the same weekday exist
+  inside the window, the volume detector compares a Wednesday against other
+  Wednesdays. A weekly import otherwise makes every Monday look like an
+  incident, and buries a real Sunday one. Weekdays are taken in UTC, so a
+  finding does not depend on the timezone of whichever machine ran the backup.
+- **A floor on the volume detector** (`unusualVolumeMinChanges`, default 50).
+  Five times a quiet day is still a quiet day, and a detector that fires on
+  twelve records gets muted.
 - **`prune` and a retention policy.** Removes record versions outside the
   retention window, old run reports and attachments nothing refers to. It
   shows its plan and deletes nothing without `--yes`; it never removes a
