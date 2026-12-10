@@ -41,6 +41,11 @@ export interface RunSummary {
   finishedAt: Date;
   status: "complete" | "incomplete" | "failed";
   types: TypeSummary[];
+  /**
+   * Keys of findings this run alerted on. Read from the stored run so a long
+   * incident pages once rather than once an hour.
+   */
+  alertedKeys?: string[];
 }
 
 export interface TypeSummary {
