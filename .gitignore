@@ -9,23 +9,28 @@
 *age-key*.txt
 key.txt
 
-# dependencies and builds
+# Dependencies and builds.
+#
+# Anchored with a leading slash, except node_modules, which is legitimately
+# ignored at any depth. An unanchored pattern matches a directory anywhere in
+# the tree: "store/" on its own silently excluded src/store/, and the whole
+# storage layer went uncommitted until a clean clone failed to build.
 node_modules/
-dist/
-build/
-coverage/
-.turbo/
-.next/
+/dist/
+/build/
+/coverage/
+/.turbo/
+/.next/
 
 # logs and local data
 *.log
 *.sqlite
 *.db
-tmp/
+/tmp/
 
 # local backup stores created while testing
-store/
-.store/
+/store/
+/.store/
 
 # recordings and private test data
 recordings/
