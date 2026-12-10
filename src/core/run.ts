@@ -17,8 +17,9 @@
  */
 import { hostname } from "node:os";
 import type { Connector, FetchedRecord, TypeInfo } from "../connectors/types.js";
-import { QuotaExhaustedError } from "../connectors/http.js";
-import type { ConnectorState, Manifest, RunStatus, TypeCounts } from "./format.js";
+import { attachmentFrom } from "../connectors/types.js";
+import { HttpError, QuotaExhaustedError } from "../connectors/http.js";
+import type { Attachment, ConnectorState, Manifest, RunStatus, TypeCounts } from "./format.js";
 import { FORMAT_VERSION, toJsonBytes } from "./format.js";
 import type { ActorCount, RunSummary } from "./detect.js";
 import type { FieldSummary } from "./diff.js";
@@ -48,6 +49,17 @@ export interface RunOptions {
    * cannot list deletions itself.
    */
   fullListing?: "auto" | "always" | "never";
+  /**
+   * Download attachments and store them by content hash. "never" keeps the
+   * metadata and skips the bytes, for a store that would otherwise be mostly
+   * other people's files.
+   */
+  attachments?: "auto" | "never";
+  /**
+   * Snapshot the vendor's configuration: pipelines, property definitions,
+   * issue types, statuses. "never" skips it.
+   */
+  config?: "auto" | "never";
   /** Save cursors every this many records. A crash loses at most this much work. */
   checkpointEvery?: number;
   /** Progress, for the CLI. Called often; it must not throw. */
@@ -187,7 +199,18 @@ async function runInsideLock(
     }
 
     const tally = new FieldTally();
-    const base = { store, connector, type, state, result, files, now, tally };
+    const base = {
+      store,
+      connector,
+      type,
+      state,
+      result,
+      files,
+      now,
+      tally,
+      notes,
+      attachments: options.attachments ?? "auto",
+    };
 
     try {
       // Counted before anything is written, so a share is measured against
@@ -207,6 +230,21 @@ async function runInsideLock(
       if (status === "failed") break;
     } finally {
       result.fields = tally.summarise();
+    }
+  }
+
+  // Configuration last, and only when the records it describes were read.
+  // A property definition is worth little without the records using it, and
+  // an interrupted run has better things to spend its remaining quota on.
+  if (status === "complete" && (options.config ?? "auto") !== "never") {
+    try {
+      await snapshotConfig({ store, connector, state, files, now, notes });
+    } catch (error) {
+      // Not a failed backup: the records are stored, and most of these
+      // endpoints need rights a backup account should not have.
+      notes.push(
+        `configuration was not snapshotted: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -278,6 +316,37 @@ interface TypeContext {
   files: WrittenFile[];
   now: () => Date;
   tally: FieldTally;
+  notes: string[];
+  attachments: "auto" | "never";
+}
+
+/**
+ * Snapshot the vendor's configuration.
+ *
+ * Written in full, with no diffing: these objects are small and change rarely.
+ * An identical snapshot is not written again, so a store backed up every
+ * fifteen minutes does not accumulate 96 copies of the same list each day.
+ */
+async function snapshotConfig(ctx: {
+  store: Store;
+  connector: Connector;
+  state: ConnectorState;
+  files: WrittenFile[];
+  now: () => Date;
+  notes: string[];
+}): Promise<void> {
+  const { store, connector, state, files, now } = ctx;
+  const hashes = (state.configHashes ??= {});
+  const fetchedAt = now();
+
+  for await (const object of connector.snapshotConfig()) {
+    const key = `${connector.info.id}/${object.name}`;
+    const hash = contentHashExcluding(object.data, []);
+    if (hashes[key] === hash) continue;
+
+    files.push(await store.putConfig(connector.info.id, fetchedAt, object.name, object.data));
+    hashes[key] = hash;
+  }
 }
 
 /** How many records are stored for a type right now. */
@@ -391,6 +460,11 @@ async function writeRecord(ctx: TypeContext, record: FetchedRecord): Promise<voi
     return;
   }
 
+  // Only after the hash check: an unchanged record's attachments are already
+  // stored, and downloading them again every run would cost more than the
+  // data is worth.
+  const attachments = await storeAttachments(ctx, record, current?.attachments);
+
   const written = await store.putVersion({
     connector: connector.info.id,
     type: type.name,
@@ -402,6 +476,7 @@ async function writeRecord(ctx: TypeContext, record: FetchedRecord): Promise<voi
     data: record.data,
     ...(record.changedBy === undefined ? {} : { changedBy: record.changedBy }),
     ...(record.related === undefined ? {} : { related: record.related }),
+    ...(attachments === undefined ? {} : { attachments }),
   });
   files.push(written);
 
@@ -419,6 +494,66 @@ async function writeRecord(ctx: TypeContext, record: FetchedRecord): Promise<voi
   // Which fields moved, so "4,200 deals changed" can become "`amount` was set
   // to the same value on 4,200 deals". Only hashes of the new values are kept.
   ctx.tally.add(diffFields(current.data, record.data, type.volatileFields));
+}
+
+/**
+ * Fetch and store a record's attachments, and return what to record on the
+ * version.
+ *
+ * Attachments are stored by content hash, so the same file attached to twenty
+ * issues costs one copy. A file already stored under the same vendor id is not
+ * downloaded again: vendors give an attachment an immutable id and immutable
+ * bytes, so the id is a safe answer to "is this the same file".
+ *
+ * A file the vendor no longer serves is left out, with a note. The rest of the
+ * record is still worth storing, and failing the run over one dead link would
+ * mean no backup at all.
+ */
+async function storeAttachments(
+  ctx: TypeContext,
+  record: FetchedRecord,
+  previous: readonly Attachment[] | undefined,
+): Promise<Attachment[] | undefined> {
+  const { store, connector, files } = ctx;
+  const refs = record.attachments;
+  if (refs === undefined || refs.length === 0) return undefined;
+  if (ctx.attachments === "never") return undefined;
+
+  const fetchAttachment = connector.fetchAttachment?.bind(connector);
+  if (fetchAttachment === undefined) return undefined;
+
+  const alreadyStored = new Map(
+    (previous ?? []).filter((a) => a.ref !== undefined).map((a) => [a.ref, a] as const),
+  );
+
+  const stored: Attachment[] = [];
+  for (const ref of refs) {
+    const known = alreadyStored.get(ref.ref);
+    if (known !== undefined) {
+      stored.push(known);
+      continue;
+    }
+
+    let bytes: Uint8Array;
+    try {
+      bytes = await fetchAttachment(ref);
+    } catch (error) {
+      if (error instanceof HttpError && (error.isNotFound || error.isAuth)) {
+        ctx.notes.push(
+          `${ctx.type.name} ${record.id}: the attachment "${ref.name}" could not be read ` +
+            `(${String(error.status)}); the record was stored without it`,
+        );
+        continue;
+      }
+      throw error;
+    }
+
+    const { sha256, written } = await store.putBlob(bytes);
+    if (written !== undefined) files.push(written);
+    stored.push(attachmentFrom(ref, sha256, bytes.length));
+  }
+
+  return stored.length === 0 ? undefined : stored;
 }
 
 /**

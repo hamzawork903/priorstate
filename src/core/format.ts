@@ -38,6 +38,13 @@ export const attachmentSchema = z.object({
   sha256,
   size: z.number().int().nonnegative(),
   contentType: z.string().optional(),
+  /**
+   * The vendor's own identifier for the file. Kept so a later run can tell it
+   * is the same file and skip the download: a name and a size are not enough,
+   * and re-fetching every attachment because one field of the issue changed
+   * would make a backup cost more than the data it protects.
+   */
+  ref: z.string().optional(),
 });
 export type Attachment = z.infer<typeof attachmentSchema>;
 
@@ -156,6 +163,12 @@ export const connectorStateSchema = z.object({
   lastFullListing: z.record(z.string(), isoTimestamp).optional(),
   /** Per type: when the vendor's own list of deletions was last read. */
   lastDeletionScan: z.record(z.string(), isoTimestamp).optional(),
+  /**
+   * Per configuration object: the content hash of the last snapshot written.
+   * Configuration changes rarely, so a run that would write an identical copy
+   * writes nothing instead.
+   */
+  configHashes: z.record(z.string(), sha256).optional(),
   vendor: z.record(z.string(), z.unknown()).optional(),
 });
 export type ConnectorState = z.infer<typeof connectorStateSchema>;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeJira, parseJql, parseJqlDate } from "./fakes/jira.js";
 import { ISSUE_TYPE, JiraConnector, jqlDate, type JiraOptions } from "../src/connectors/jira.js";
-import type { ChangePage, FetchedRecord } from "../src/connectors/types.js";
+import type { ChangePage, Connector, FetchedRecord } from "../src/connectors/types.js";
 
 const EMAIL = "backup@example.invalid";
 const TOKEN = "fake-api-token";
@@ -85,7 +85,7 @@ describe("credentials and capabilities", () => {
     const connector = connect();
 
     expect(connector.info.capabilities.listsDeleted).toBe(false);
-    expect(connector.listDeleted).toBeUndefined();
+    expect("listDeleted" in (connector as Connector)).toBe(false);
 
     const result = await connector.check();
     expect(result.warnings.join(" ")).toContain("never confirmed");

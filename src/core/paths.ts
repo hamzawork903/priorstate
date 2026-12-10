@@ -95,6 +95,26 @@ export function blobPath(sha256: string, encrypted: boolean): string {
   return joinPath("blobs", "sha256", hex.slice(0, 2), encrypted ? `${hex}.age` : hex);
 }
 
+/**
+ * Path of one configuration snapshot. Written in full, with no diffing: these
+ * are small, change rarely, and are what a restore needs before any record can
+ * be written back.
+ */
+export function configPath(
+  connector: string,
+  fetchedAt: Date,
+  name: string,
+  encrypted: boolean,
+): string {
+  return joinPath(
+    "config",
+    encodeSegment(connector),
+    encodeSegment(timestampForPath(fetchedAt)),
+    // A name may carry a path of its own, such as "properties/deals".
+    ...name.split("/").filter((p) => p !== "").map(encodeSegment),
+  ).concat(`.json${encrypted ? ".age" : ""}`);
+}
+
 /** Directory holding one run's manifest and reports. */
 export function runDir(runId: string): string {
   return joinPath("runs", encodeSegment(runId));

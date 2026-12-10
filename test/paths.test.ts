@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import {
   blobPath,
+  configPath,
   decodeSegment,
   encodeSegment,
   recordVersionPath,
@@ -129,5 +130,32 @@ describe("blobPath", () => {
   it("rejects anything that is not a sha256 hash", () => {
     expect(() => blobPath("sha256:nope", false)).toThrow(RangeError);
     expect(() => blobPath(`md5:${"a".repeat(32)}`, false)).toThrow(RangeError);
+  });
+});
+
+describe("configPath", () => {
+  const at = new Date("2026-08-03T02:00:00.000Z");
+
+  it("groups a run's snapshots under the time they were fetched", () => {
+    expect(configPath("jira", at, "fields", false)).toBe(
+      "config/jira/2026-08-03T02-00-00Z/fields.json",
+    );
+  });
+
+  it("keeps a name that carries a path of its own", () => {
+    // HubSpot names one per object type, such as "properties/deals".
+    expect(configPath("hubspot", at, "properties/deals", false)).toBe(
+      "config/hubspot/2026-08-03T02-00-00Z/properties/deals.json",
+    );
+  });
+
+  it("encodes a name that would otherwise escape the directory", () => {
+    expect(configPath("hubspot", at, "../../etc/passwd", false)).toBe(
+      "config/hubspot/2026-08-03T02-00-00Z/%2E%2E/%2E%2E/etc/passwd.json",
+    );
+  });
+
+  it("marks an encrypted snapshot", () => {
+    expect(configPath("jira", at, "fields", true)).toMatch(/\.json\.age$/);
   });
 });

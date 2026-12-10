@@ -132,6 +132,13 @@ export class FakeJira {
    */
   repeatNextToken = false;
 
+  /**
+   * Attachment ids the site lists on an issue but will not serve. Media
+   * storage losing a file is a real failure, and a backup that gives up on
+   * the whole issue over one dead link is worse than one that notes it.
+   */
+  readonly unservableAttachments = new Set<string>();
+
   /** Queued statuses to return before serving normally, for rate-limit tests. */
   readonly failures: { status: number; retryAfter?: string; body?: unknown }[] = [];
 
@@ -436,7 +443,7 @@ export class FakeJira {
 
     // GET /rest/api/3/attachment/content/{id}
     if (route[0] === "attachment" && route[1] === "content" && route[2] !== undefined) {
-      if (!this.#attachment(route[2])) {
+      if (this.unservableAttachments.has(route[2]) || !this.#attachment(route[2])) {
         send(res, 404, { errorMessages: ["attachment not found"] });
         return;
       }

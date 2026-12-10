@@ -152,5 +152,6 @@ export function attachmentFrom(ref: AttachmentRef, sha256: string, size: number)
     sha256,
     size,
     ...(ref.contentType === undefined ? {} : { contentType: ref.contentType }),
+    ref: ref.ref,
   };
 }
