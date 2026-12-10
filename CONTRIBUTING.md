@@ -69,6 +69,24 @@ core adapt, rather than guessing and presenting the guess as fact.
 Document, in the connector's own file, what the vendor's API cannot do. Future
 readers need that more than they need a description of what the code does.
 
+## The README's pictures
+
+`assets/demo.svg` is generated, not drawn. `scripts/demo-capture.ts` runs the
+CLI against the in-repo fake HubSpot and renders the lines it actually printed.
+If you change a command's output, a finding's wording or the demo scenario,
+re-run it so the picture keeps matching the tool:
+
+```bash
+npx tsx scripts/demo-capture.ts
+```
+
+It refuses to write anything containing a local filesystem path, since the
+store it uses lives in a temp directory named after whoever ran it.
+
+`assets/hero.svg` and `assets/flow.svg` are hand-written. All three are
+self-contained: no external fonts, no network requests, and a
+`prefers-reduced-motion` rule that leaves each one readable without animation.
+
 ## Style
 
 TypeScript, strict, ESM. `npm run check` must pass.

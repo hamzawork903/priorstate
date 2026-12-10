@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="230" viewBox="0 0 920 230" role="img" aria-label="saas-backup: self-hosted backup for HubSpot and Jira Cloud. Every version kept. Mass deletes and bulk overwrites flagged before you need the restore.">
+<title>saas-backup</title>
+<defs>
+<radialGradient id="glow" cx="12%" cy="0%" r="75%">
+<stop offset="0%" stop-color="#38bdf8" stop-opacity="0.17"/>
+<stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="rule" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0%" stop-color="#38bdf8"/>
+<stop offset="100%" stop-color="#4ade80"/>
+</linearGradient>
+<clipPath id="tile"><rect x="742" y="48" width="116" height="116" rx="18"/></clipPath>
+</defs>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+.word{font-size:38px;font-weight:600;letter-spacing:-0.5px}
+.tag{font-size:15.5px;fill:#94a3b8}
+.pill{font-size:12px;fill:#cbd5e1}
+/* The banner settles once; only the store keeps breathing. */
+.fade{animation:fade 0.9s ease-out both}
+.rule{animation:rule 1.1s cubic-bezier(.2,.8,.3,1) both;transform-origin:48px 99px}
+.chip{animation:chip 4.4s ease-in-out infinite both}
+.ring{animation:ring 4.4s ease-out infinite both;transform-origin:800px 106px}
+@keyframes fade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes rule{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes chip{0%{opacity:0;transform:translateX(-58px)}22%{opacity:1}62%{opacity:1;transform:translateX(0)}82%,100%{opacity:0;transform:translateX(0)}}
+@keyframes ring{0%{opacity:0;transform:scale(0.62)}16%{opacity:0.5}100%{opacity:0;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.fade,.rule,.chip,.ring{animation:none;opacity:1;transform:none}.ring{opacity:0.18}}
+</style>
+
+<rect width="920" height="230" rx="14" fill="#0b1324"/>
+<rect x="0.5" y="0.5" width="919" height="229" rx="13.5" fill="url(#glow)" stroke="#1e293b"/>
+
+<text class="word" x="48" y="84"><tspan fill="#e2e8f0">saas-</tspan><tspan fill="#38bdf8">backup</tspan></text>
+<rect class="rule" x="48" y="98" width="238" height="3" rx="1.5" fill="url(#rule)" style="animation-delay:0.25s"/>
+
+<g class="fade" style="animation-delay:0.3s">
+<text class="tag" x="48" y="132">Self-hosted backup for HubSpot and Jira Cloud.</text>
+</g>
+<g class="fade" style="animation-delay:0.45s">
+<text class="tag" x="48" y="156">Every version kept. Mass deletes and bulk overwrites flagged</text>
+</g>
+<g class="fade" style="animation-delay:0.6s">
+<text class="tag" x="48" y="178">before you need the restore.</text>
+</g>
+
+<g class="fade" style="animation-delay:0.85s">
+<rect x="48" y="196" width="46" height="22" rx="11" fill="#13203a" stroke="#1e293b"/>
+<text class="pill" x="71" y="211" text-anchor="middle">MIT</text>
+<rect x="102" y="196" width="94" height="22" rx="11" fill="#13203a" stroke="#1e293b"/>
+<text class="pill" x="149" y="211" text-anchor="middle">TypeScript</text>
+<rect x="204" y="196" width="84" height="22" rx="11" fill="#13203a" stroke="#1e293b"/>
+<text class="pill" x="246" y="211" text-anchor="middle">Node 24+</text>
+<rect x="296" y="196" width="106" height="22" rx="11" fill="#13203a" stroke="#1e293b"/>
+<text class="pill" x="349" y="211" text-anchor="middle">no telemetry</text>
+<rect x="410" y="196" width="120" height="22" rx="11" fill="#13203a" stroke="#1e293b"/>
+<text class="pill" x="470" y="211" text-anchor="middle">your storage</text>
+</g>
+
+<!-- The store: records keep arriving, and what lands is encrypted to a key you hold. -->
+<g fill="none" stroke="#38bdf8" stroke-width="1.5">
+<circle class="ring" cx="800" cy="106" r="74"/>
+<circle class="ring" cx="800" cy="106" r="74" style="animation-delay:1.47s"/>
+<circle class="ring" cx="800" cy="106" r="74" style="animation-delay:2.93s"/>
+</g>
+<rect x="742" y="48" width="116" height="116" rx="18" fill="#101c33" stroke="#1e293b"/>
+<g clip-path="url(#tile)" fill="#38bdf8">
+<rect class="chip" x="774" y="66" width="34" height="6" rx="3"/>
+<rect class="chip" x="774" y="82" width="34" height="6" rx="3" style="animation-delay:1.1s"/>
+<rect class="chip" x="774" y="126" width="34" height="6" rx="3" style="animation-delay:2.2s"/>
+<rect class="chip" x="774" y="142" width="34" height="6" rx="3" style="animation-delay:3.3s"/>
+</g>
+<g stroke="#4ade80" stroke-width="2.5" fill="none" stroke-linecap="round">
+<path d="M788 100v-10a12 12 0 0 1 24 0v10"/>
+</g>
+<rect x="782" y="100" width="36" height="28" rx="6" fill="#0b1324" stroke="#4ade80" stroke-width="2.5"/>
+<circle cx="800" cy="114" r="3" fill="#4ade80"/>
+</svg>

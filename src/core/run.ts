@@ -726,6 +726,7 @@ export function toRunSummary(result: RunResult): RunSummary {
       totalBefore: t.totalBefore,
       fields: t.fields,
       actors: t.actors,
+      actorsSampled: t.actorsSampled,
       deletedIds: t.deletedIds,
       missingIds: t.missingIds,
       changedIds: t.changedIds,

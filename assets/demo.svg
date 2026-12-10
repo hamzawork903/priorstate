@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="846" viewBox="0 0 920 846" role="img" aria-label="Terminal session: saas-backup notices that a workflow set the amount to zero on 300 of 400 deals, and the previous value is still readable in the store.">
+<title>saas-backup: a bulk overwrite caught, with the old value still readable</title>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:14px}
+.chrome{font-size:12.5px;fill:#8295ad}
+.cursor{animation:cursor 21s infinite both}
+.cursor rect{animation:blink 1.06s step-end infinite}
+@media (prefers-reduced-motion:reduce){text,.cursor,.cursor rect{animation:none!important;opacity:1!important;clip-path:none!important}}
+@keyframes l0{0%,2.381%{opacity:0;clip-path:inset(0 100% 0 0)}2.429%{opacity:1;clip-path:inset(0 100% 0 0)}6.429%,96.667%{opacity:1;clip-path:inset(0 -3px 0 0)}100%{opacity:0;clip-path:inset(0 -3px 0 0)}}
+@keyframes l1{0%,8.095%{opacity:0;transform:translateY(5px)}9.429%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l3{0%,9.143%{opacity:0;clip-path:inset(0 100% 0 0)}9.190%{opacity:1;clip-path:inset(0 100% 0 0)}13.190%,96.667%{opacity:1;clip-path:inset(0 -3px 0 0)}100%{opacity:0;clip-path:inset(0 -3px 0 0)}}
+@keyframes l4{0%,14.857%{opacity:0;transform:translateY(5px)}16.190%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l6{0%,15.905%{opacity:0;transform:translateY(5px)}17.238%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l8{0%,19.238%{opacity:0;clip-path:inset(0 100% 0 0)}19.286%{opacity:1;clip-path:inset(0 100% 0 0)}23.286%,96.667%{opacity:1;clip-path:inset(0 -3px 0 0)}100%{opacity:0;clip-path:inset(0 -3px 0 0)}}
+@keyframes l9{0%,24.952%{opacity:0;transform:translateY(5px)}26.286%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l10{0%,26.000%{opacity:0;transform:translateY(5px)}27.333%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l11{0%,27.048%{opacity:0;transform:translateY(5px)}28.381%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l12{0%,28.095%{opacity:0;transform:translateY(5px)}29.429%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l13{0%,29.143%{opacity:0;transform:translateY(5px)}30.476%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l15{0%,30.190%{opacity:0;transform:translateY(5px)}31.524%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l17{0%,33.524%{opacity:0;clip-path:inset(0 100% 0 0)}33.571%{opacity:1;clip-path:inset(0 100% 0 0)}37.571%,96.667%{opacity:1;clip-path:inset(0 -3px 0 0)}100%{opacity:0;clip-path:inset(0 -3px 0 0)}}
+@keyframes l18{0%,39.238%{opacity:0;transform:translateY(5px)}40.571%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l19{0%,40.286%{opacity:0;transform:translateY(5px)}41.619%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l20{0%,41.333%{opacity:0;transform:translateY(5px)}42.667%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l21{0%,42.381%{opacity:0;transform:translateY(5px)}43.714%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l22{0%,43.429%{opacity:0;transform:translateY(5px)}44.762%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l23{0%,44.476%{opacity:0;transform:translateY(5px)}45.810%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l24{0%,45.524%{opacity:0;transform:translateY(5px)}46.857%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l25{0%,46.571%{opacity:0;transform:translateY(5px)}47.905%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l26{0%,47.619%{opacity:0;transform:translateY(5px)}48.952%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l27{0%,48.667%{opacity:0;transform:translateY(5px)}50.000%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l29{0%,49.714%{opacity:0;clip-path:inset(0 100% 0 0)}49.762%{opacity:1;clip-path:inset(0 100% 0 0)}53.762%,96.667%{opacity:1;clip-path:inset(0 -3px 0 0)}100%{opacity:0;clip-path:inset(0 -3px 0 0)}}
+@keyframes l30{0%,55.429%{opacity:0;transform:translateY(5px)}56.762%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l31{0%,56.476%{opacity:0;transform:translateY(5px)}57.810%,96.667%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(0)}}
+@keyframes l33{0%,57.524%{opacity:0;clip-path:inset(0 100% 0 0)}57.571%{opacity:1;clip-path:inset(0 100% 0 0)}61.571%,96.667%{opacity:1;clip-path:inset(0 -3px 0 0)}100%{opacity:0;clip-path:inset(0 -3px 0 0)}}
+@keyframes cursor{0%,57.524%{opacity:0}57.571%,96.667%{opacity:1}100%{opacity:0}}
+@keyframes blink{0%,45%{opacity:1}50%,100%{opacity:0}}
+</style>
+<rect width="920" height="846" rx="12" fill="#070b14"/>
+<rect x="0.5" y="0.5" width="919" height="845" rx="11.5" fill="#0f172a" stroke="#1e293b"/>
+<path d="M0.5 12a11.5 11.5 0 0 1 11.5-11.5h896a11.5 11.5 0 0 1 11.5 11.5v34H0.5z" fill="#131f35"/>
+<line x1="0.5" y1="46" x2="919.5" y2="46" stroke="#1e293b"/>
+<circle cx="24" cy="23" r="5.5" fill="#f87171"/><circle cx="44" cy="23" r="5.5" fill="#fbbf24"/><circle cx="64" cy="23" r="5.5" fill="#4ade80"/>
+<text class="chrome" x="460" y="27" text-anchor="middle">saas-backup — recorded against the in-repo fake HubSpot, synthetic records</text>
+<text x="26" y="86" xml:space="preserve" style="animation:l0 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">saas-backup </tspan><tspan fill="#e2e8f0">check</tspan></text>
+<text x="26" y="108" xml:space="preserve" style="animation:l1 21s infinite both"><tspan fill="#4ade80">ok</tspan><tspan fill="#cbd5e1">   hubspot: HubSpot portal 24681012</tspan></text>
+<text x="26" y="152" xml:space="preserve" style="animation:l3 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">saas-backup </tspan><tspan fill="#e2e8f0">backup</tspan></text>
+<text x="26" y="174" xml:space="preserve" style="animation:l4 21s infinite both"><tspan fill="#8295ad">2026-12-10T11-41-03Z  </tspan><tspan fill="#4ade80">complete</tspan><tspan fill="#e2e8f0">  deals +400 ~0 -0</tspan></text>
+<text x="26" y="218" xml:space="preserve" style="animation:l6 21s infinite both"><tspan fill="#8295ad"># a workflow has just set amount to 0 on 300 of the 400 deals</tspan></text>
+<text x="26" y="262" xml:space="preserve" style="animation:l8 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">saas-backup </tspan><tspan fill="#e2e8f0">backup</tspan><tspan fill="#8295ad"> --dry-run-alerts</tspan></text>
+<text x="26" y="284" xml:space="preserve" style="animation:l9 21s infinite both"><tspan fill="#8295ad">2026-12-10T11-41-08Z  </tspan><tspan fill="#4ade80">complete</tspan><tspan fill="#e2e8f0">  deals +0 ~300 -0</tspan></text>
+<text x="26" y="306" xml:space="preserve" style="animation:l10 21s infinite both"><tspan fill="#cbd5e1">  </tspan><tspan fill="#f87171">[critical]</tspan><tspan fill="#cbd5e1"> bulk-overwrite: properties.amount changed on 300 deals in one</tspan></text>
+<text x="26" y="328" xml:space="preserve" style="animation:l11 21s infinite both"><tspan fill="#cbd5e1">    run, and 100% of them were set to the same value.</tspan></text>
+<text x="26" y="350" xml:space="preserve" style="animation:l12 21s infinite both"><tspan fill="#cbd5e1">  </tspan><tspan fill="#fbbf24">[info]</tspan><tspan fill="#cbd5e1"> actor-spike: Renewal sync made 100% of the 200 deals changes sampled</tspan></text>
+<text x="26" y="372" xml:space="preserve" style="animation:l13 21s infinite both"><tspan fill="#cbd5e1">    from this run (300 changed in all).</tspan></text>
+<text x="26" y="416" xml:space="preserve" style="animation:l15 21s infinite both"><tspan fill="#8295ad"># every version is kept, so the old value is still readable</tspan></text>
+<text x="26" y="460" xml:space="preserve" style="animation:l17 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">saas-backup </tspan><tspan fill="#e2e8f0">diff</tspan><tspan fill="#8295ad"> hubspot deals deals-1</tspan></text>
+<text x="26" y="482" xml:space="preserve" style="animation:l18 21s infinite both"><tspan fill="#cbd5e1">2026-12-10T11-41-03Z.json  -&gt;  2026-12-10T11-41-08Z.json</tspan></text>
+<text x="26" y="504" xml:space="preserve" style="animation:l19 21s infinite both"><tspan fill="#cbd5e1">  properties.amount</tspan></text>
+<text x="26" y="526" xml:space="preserve" style="animation:l20 21s infinite both"><tspan fill="#f87171">    - 10000</tspan></text>
+<text x="26" y="548" xml:space="preserve" style="animation:l21 21s infinite both"><tspan fill="#4ade80">    + 0</tspan></text>
+<text x="26" y="570" xml:space="preserve" style="animation:l22 21s infinite both"><tspan fill="#cbd5e1">  properties.hs_lastmodifieddate</tspan></text>
+<text x="26" y="592" xml:space="preserve" style="animation:l23 21s infinite both"><tspan fill="#f87171">    - 2026-12-10T11:34:23.469Z</tspan></text>
+<text x="26" y="614" xml:space="preserve" style="animation:l24 21s infinite both"><tspan fill="#4ade80">    + 2026-12-10T11:41:08.133Z</tspan></text>
+<text x="26" y="636" xml:space="preserve" style="animation:l25 21s infinite both"><tspan fill="#cbd5e1">  updatedAt</tspan></text>
+<text x="26" y="658" xml:space="preserve" style="animation:l26 21s infinite both"><tspan fill="#f87171">    - 2026-12-10T11:34:23.469Z</tspan></text>
+<text x="26" y="680" xml:space="preserve" style="animation:l27 21s infinite both"><tspan fill="#4ade80">    + 2026-12-10T11:41:08.133Z</tspan></text>
+<text x="26" y="724" xml:space="preserve" style="animation:l29 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">saas-backup </tspan><tspan fill="#e2e8f0">verify</tspan></text>
+<text x="26" y="746" xml:space="preserve" style="animation:l30 21s infinite both"><tspan fill="#cbd5e1">Checked 2 run(s) and 702 file(s).</tspan></text>
+<text x="26" y="768" xml:space="preserve" style="animation:l31 21s infinite both"><tspan fill="#4ade80">No problems found.</tspan></text>
+<text x="26" y="812" xml:space="preserve" style="animation:l33 21s infinite both"><tspan fill="#64748b">$ </tspan></text>
+<g class="cursor"><rect x="42.8" y="800" width="8.4" height="17" fill="#38bdf8"/></g>
+</svg>

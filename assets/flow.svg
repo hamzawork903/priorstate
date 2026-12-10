@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="196" viewBox="0 0 920 196" role="img" aria-label="Pipeline: the vendor API is read by a connector, written to a store you own as write-once encrypted versions, examined by detectors for mass deletes and bulk overwrites, and reported as a webhook, a run report and exit code 2. Findings carry counts and hashes, not field values.">
+<title>How a run moves: vendor API, connector, store, detectors, alert</title>
+<style>
+text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+.head{font-size:13px;font-weight:600}
+.sub{font-size:9.5px;fill:#8295ad}
+.foot{font-size:11.5px;fill:#8295ad}
+.dot{animation:dot 3.6s cubic-bezier(.45,0,.55,1) infinite both}
+.pulse{animation:pulse 3.6s ease-in-out infinite both}
+@keyframes dot{0%,6%{opacity:0;transform:translateX(0)}14%{opacity:1}30%{opacity:1;transform:translateX(30px)}38%,100%{opacity:0;transform:translateX(30px)}}
+@keyframes pulse{0%,66%{stroke:#30405e}76%,88%{stroke:#f87171}100%{stroke:#30405e}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none;opacity:1}.pulse{animation:none;stroke:#f87171}}
+</style>
+
+<rect width="920" height="196" rx="14" fill="#0b1324"/>
+<rect x="0.5" y="0.5" width="919" height="195" rx="13.5" fill="none" stroke="#1e293b"/>
+
+<!-- 1. vendor -->
+<rect x="22" y="30" width="150" height="104" rx="10" fill="#0f172a" stroke="#30405e"/>
+<text class="head" x="40" y="58" fill="#e2e8f0">Vendor API</text>
+<text class="sub" x="40" y="80">HubSpot, Jira Cloud</text>
+<text class="sub" x="40" y="95">paged, rate limited</text>
+<text class="sub" x="40" y="110">history if offered</text>
+
+<!-- 2. connector -->
+<rect x="204" y="30" width="150" height="104" rx="10" fill="#0f172a" stroke="#30405e"/>
+<text class="head" x="222" y="58" fill="#38bdf8">Connector</text>
+<text class="sub" x="222" y="80">cursor per type</text>
+<text class="sub" x="222" y="95">retries, backoff</text>
+<text class="sub" x="222" y="110">attachments by hash</text>
+
+<!-- 3. store -->
+<rect x="386" y="30" width="150" height="104" rx="10" fill="#0f172a" stroke="#30405e"/>
+<text class="head" x="404" y="58" fill="#38bdf8">Your store</text>
+<text class="sub" x="404" y="80">write-once versions</text>
+<text class="sub" x="404" y="95">content-addressed</text>
+<text class="sub" x="404" y="110">age-encrypted</text>
+<text class="sub" x="404" y="125">local disk or S3</text>
+
+<!-- 4. detectors -->
+<rect x="568" y="30" width="150" height="104" rx="10" fill="#0f172a" stroke="#30405e"/>
+<text class="head" x="586" y="58" fill="#fbbf24">Detectors</text>
+<text class="sub" x="586" y="80">mass deletion</text>
+<text class="sub" x="586" y="95">bulk overwrite</text>
+<text class="sub" x="586" y="110">actor spike</text>
+<text class="sub" x="586" y="125">run health</text>
+
+<!-- 5. alert -->
+<rect class="pulse" x="750" y="30" width="150" height="104" rx="10" fill="#0f172a" stroke="#30405e" stroke-width="1.5"/>
+<text class="head" x="768" y="58" fill="#f87171">Alert</text>
+<text class="sub" x="768" y="80">webhook you choose</text>
+<text class="sub" x="768" y="95">report in the store</text>
+<text class="sub" x="768" y="110">exit code 2 (cron)</text>
+
+<!-- what moves between them -->
+<g stroke="#2a3a57" stroke-width="1.5" stroke-linecap="round">
+<path d="M174 82h28"/><path d="M356 82h28"/><path d="M538 82h28"/><path d="M720 82h28"/>
+</g>
+<g fill="#38bdf8">
+<circle class="dot" cx="177" cy="82" r="3.5"/>
+<circle class="dot" cx="359" cy="82" r="3.5" style="animation-delay:0.45s"/>
+<circle class="dot" cx="541" cy="82" r="3.5" style="animation-delay:0.9s;fill:#fbbf24"/>
+<circle class="dot" cx="723" cy="82" r="3.5" style="animation-delay:1.35s;fill:#f87171"/>
+</g>
+
+<line x1="22" y1="154" x2="898" y2="154" stroke="#1e293b"/>
+<text class="foot" x="22" y="176">Findings carry counts and hashes, never field values. Only diff and export print a value, on your machine.</text>
+</svg>

@@ -12,6 +12,15 @@ v0.1.0; when it does, the change will be listed here.
 
 ### Added
 
+- **An illustrated README.** A banner, an animated terminal and a diagram of
+  the pipeline, all as self-contained SVGs under `assets/` — no external
+  services, no tracking pixels, and each one still readable when a renderer
+  honours `prefers-reduced-motion`. The terminal is not a mock-up:
+  `scripts/demo-capture.ts` drives the CLI against the in-repo fake HubSpot
+  and draws `assets/demo.svg` from the bytes it wrote, so the picture cannot
+  drift from the tool without someone noticing. Re-run it after changing
+  anything the demo shows.
+
 - **Jira Cloud connector.** Issues with every field the site defines, whole
   comment and worklog threads (search truncates both), links and parents,
   attachments, change history by actor, and configuration. Cursors are
@@ -74,6 +83,11 @@ v0.1.0; when it does, the change will be listed here.
 
 ### Fixed
 
+- **The actor-spike finding reported a sample size as if it were the whole
+  run.** Actors are attributed from a sample of the changed records, so a run
+  that changed 300 of them announced "100% of the 200 changes". It now says
+  the share is of a sample and gives the run's real total alongside. Found by
+  reading the output the README demo captures.
 - **Deletion detection for ids that are not path-safe.** The store listed
   record ids as encoded path segments, so an id containing a slash, a space or
   a non-ASCII character never matched the vendor's own id and the record would

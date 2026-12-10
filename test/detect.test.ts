@@ -430,6 +430,29 @@ describe("actor spike", () => {
     expect(finding?.summary).toContain("95%");
   });
 
+  it("says so when the share is a share of a sample, not of the whole run", () => {
+    const actors = [
+      { actor: "integration:9", label: "Sync Bot", changes: 190 },
+      { actor: "userId:3", changes: 10 },
+    ];
+
+    const sampled = find(
+      detect({
+        run: run({ types: [type({ type: "deals", updated: 5000, actors, actorsSampled: true })] }),
+      }),
+      "actor-spike",
+    );
+    expect(sampled?.summary).toContain("sampled from this run (5000 changed in all)");
+    expect(sampled?.evidence.sampled).toBe(true);
+
+    const whole = find(
+      detect({ run: run({ types: [type({ type: "deals", updated: 200, actors })] }) }),
+      "actor-spike",
+    );
+    expect(whole?.summary).toContain("of the 200 deals changes in this run.");
+    expect(whole?.evidence.sampled).toBeUndefined();
+  });
+
   it("stays quiet for an actor the operator has listed as a known bulk actor", () => {
     const summary = type({
       type: "deals",

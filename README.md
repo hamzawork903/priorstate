@@ -1,6 +1,19 @@
-# saas-backup (working name)
+<p align="center">
+  <img src="assets/hero.svg" width="920" alt="saas-backup — self-hosted backup for HubSpot and Jira Cloud. Every version kept. Mass deletes and bulk overwrites flagged before you need the restore.">
+</p>
 
-> **Status: in development, not released.** The HubSpot and Jira Cloud backups, the detectors and the command line all work and are covered by tests, including end-to-end tests against fake HubSpot and Jira APIs. It has not yet been run against a real HubSpot portal or Jira site, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
+<p align="center">
+  <a href="#the-problem">Why</a> ·
+  <a href="#what-it-looks-like">Demo</a> ·
+  <a href="#try-it">Try it</a> ·
+  <a href="#how-a-run-moves">How it works</a> ·
+  <a href="#what-it-does-not-do">Limits</a> ·
+  <a href="DESIGN.md">Design</a> ·
+  <a href="FORMAT.md">Format</a> ·
+  <a href="PRIOR-ART.md">Prior art</a>
+</p>
+
+> **Status: in development, not released.** `saas-backup` is a working name. The HubSpot and Jira Cloud backups, the detectors and the command line all work and are covered by tests, including end-to-end tests against fake HubSpot and Jira APIs. It has not yet been run against a real HubSpot portal or Jira site, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
 
 A self-hosted tool that backs up your HubSpot and Jira Cloud data to storage you own, keeps every version of every record, and alerts you when a run looks like a mass deletion or a bulk overwrite.
 
@@ -15,6 +28,21 @@ SaaS vendors keep replicas so their service stays up. They generally do not rest
 
 Deletions are visible. Bulk overwrites are silent: the records still exist, with wrong values, often for days before anyone notices.
 
+## What it looks like
+
+A workflow sets `amount` to `0` on 300 of 400 deals. Nothing is deleted, so
+nothing in HubSpot looks wrong. The next run says what happened, who did it,
+and what the value used to be.
+
+<p align="center">
+  <img src="assets/demo.svg" width="920" alt="Terminal session: saas-backup notices that a workflow set the amount to zero on 300 of 400 deals, and the previous value is still readable in the store.">
+</p>
+
+<p align="center">
+  <sub>Recorded against the in-repo fake HubSpot with invented records — no account was contacted.<br>
+  The picture is generated from the bytes the CLI actually wrote: <code>npx tsx scripts/demo-capture.ts</code>.</sub>
+</p>
+
 ## What works today
 
 - Backs up HubSpot contacts, companies, deals and tickets, including the properties your portal defines rather than only HubSpot's defaults, plus pipeline and property configuration. Associations are opt-in per type.
@@ -26,6 +54,18 @@ Deletions are visible. Bulk overwrites are silent: the records still exist, with
 - Shows any record as it was at a point in time, and verifies that stored files match what each run recorded and that the run chain is unbroken, without needing the private key.
 - `diff` prints the values that changed between two stored versions of a record, and `export` streams every record as it stood at a given moment, one JSON object per line. Together they are the honest answer to "get my old values back" until a real restore exists.
 - `prune` keeps a long-running store from growing forever. It shows its plan and deletes nothing until you pass `--yes`, it never removes a record's only version or a run's manifest, and it keeps the version in force at the start of the retention window so every record stays readable at every moment inside it. What it removed is written down, so `verify` still passes and a file that went missing on its own is still reported.
+
+## How a run moves
+
+<p align="center">
+  <img src="assets/flow.svg" width="920" alt="Pipeline: the vendor API is read by a connector, written to a store you own as write-once encrypted versions, examined by detectors for mass deletes and bulk overwrites, and reported as a webhook, a run report and exit code 2.">
+</p>
+
+Only the last box leaves your machine, and only if you configure a webhook.
+Findings carry counts, field names and hashes — never the values themselves —
+so an alert can go to a channel without carrying your CRM into it. `diff` and
+`export` are the deliberate exception: they print values, locally, to whoever
+holds the private key.
 
 ## Try it
 
@@ -50,8 +90,32 @@ node dist/main.js export hubspot --at 2026-12-08T06:00:00Z > before.jsonl
 
 Exit codes: `0` clean, `1` failed, `2` finished with findings.
 
+### Adding Jira Cloud
+
+To back up Jira Cloud, add a second connector. The token is an
+[Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens);
+the email is the account it belongs to, and is not a secret.
+
+```json
+{
+  "kind": "jira",
+  "site": "https://example.atlassian.net",
+  "email": "you@example.com",
+  "token": "${JIRA_API_TOKEN}",
+  "projects": ["ENG"]
+}
+```
+
+Leave `projects` out to back up every project the account can read. The account
+needs Browse Projects on them, and nothing more; configuration it cannot read
+is skipped rather than failing the run.
+
+### Encrypting the store
+
 To encrypt, run `node dist/main.js keygen --out age.key`, put the printed
 recipient in the config, and keep `age.key` off the backup host.
+
+### Keeping the copy off the backup host
 
 To keep the backup somewhere other than the machine HubSpot's token lives on,
 replace `store.path` with `store.s3`:
@@ -125,24 +189,6 @@ The first run is dominated by writing and flushing one file per record. Later
 runs are incremental: they ask the vendor only for records changed since the
 last run, so their cost follows how much actually changed, not how large the
 portal is. Against a real API the vendor's rate limit will dominate both.
-
-To back up Jira Cloud, add a second connector. The token is an
-[Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens);
-the email is the account it belongs to, and is not a secret.
-
-```json
-{
-  "kind": "jira",
-  "site": "https://example.atlassian.net",
-  "email": "you@example.com",
-  "token": "${JIRA_API_TOKEN}",
-  "projects": ["ENG"]
-}
-```
-
-Leave `projects` out to back up every project the account can read. The account
-needs Browse Projects on them, and nothing more; configuration it cannot read
-is skipped rather than failing the run.
 
 ## Still to come before v0.1
 

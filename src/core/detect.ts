@@ -59,6 +59,12 @@ export interface TypeSummary {
   totalBefore: number;
   fields: FieldSummary[];
   actors: ActorCount[];
+  /**
+   * True when `actors` was counted from a sample of the changed records rather
+   * than all of them. The shares are still shares of the sample, so a finding
+   * drawn from them has to say so.
+   */
+  actorsSampled?: boolean;
   deletedIds: string[];
   missingIds: string[];
   changedIds: string[];
@@ -366,7 +372,10 @@ function actorSpike(
       severity: "info",
       summary:
         `${top.label ?? top.actor} made ${percent(share)} of the ${String(total)} ` +
-        `${type.type} changes in this run.`,
+        `${type.type} changes ` +
+        (type.actorsSampled === true
+          ? `sampled from this run (${String(type.updated + type.created)} changed in all).`
+          : "in this run."),
       connector: run.connector,
       type: type.type,
       evidence: {
@@ -375,6 +384,7 @@ function actorSpike(
         ...(top.source === undefined ? {} : { source: top.source }),
         changesByActor: top.changes,
         changesTotal: total,
+        ...(type.actorsSampled === true ? { sampled: true } : {}),
         share: round(share),
         threshold: t.actorSpikeShare,
       },
