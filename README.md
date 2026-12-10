@@ -1,6 +1,6 @@
 # saas-backup (working name)
 
-> **Status: design stage. There is no code yet and nothing can be installed.** This README describes what the first release is planned to do. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
+> **Status: in development, not released.** The HubSpot backup, the detectors and the command line all work and are covered by tests, including end-to-end tests against a fake HubSpot API. It has not yet been run against a real HubSpot portal, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
 
 A self-hosted tool that backs up your HubSpot and Jira Cloud data to storage you own, keeps every version of every record, and alerts you when a run looks like a mass deletion or a bulk overwrite.
 
@@ -15,19 +15,41 @@ SaaS vendors keep replicas so their service stays up. They generally do not rest
 
 Deletions are visible. Bulk overwrites are silent: the records still exist, with wrong values, often for days before anyone notices.
 
-## What v0.1 is planned to do
+## What works today
 
-- Back up HubSpot contacts, companies, deals and tickets, with their associations and pipeline and property configuration.
-- Store every version as plain JSON in a documented folder layout, on a local disk or an S3-compatible bucket.
-- Encrypt with the open [age](https://age-encryption.org) format. The backup machine holds only the public key, so it can write backups but not read old ones.
-- Write a change report for every run, and send a webhook alert on mass deletion or bulk overwrite.
-- Show any record as it was at a point in time, and verify that the stored copy is complete and unchanged.
+- Backs up HubSpot contacts, companies, deals and tickets, including the properties your portal defines rather than only HubSpot's defaults, plus pipeline and property configuration. Associations are opt-in per type.
+- Stores every version as plain JSON in a [documented folder layout](FORMAT.md) on local disk, writing a new version only when a record's content actually changes.
+- Encrypts with the open [age](https://age-encryption.org) format. The backup machine holds only the public key, so it can write backups but not read old ones.
+- Detects mass deletion, bulk overwrite, unusual volume, actor spikes and its own failures; writes a report every run and sends a webhook alert, once per incident rather than once per run.
+- Shows any record as it was at a point in time, and verifies that stored files match what each run recorded and that the run chain is unbroken, without needing the private key.
 
-Jira Cloud support is planned for v0.2.
+## Try it
+
+```bash
+npm install && npm run build
+
+node dist/main.js example-config > saas-backup.json   # then edit it
+export HUBSPOT_TOKEN=...                              # a private app token
+node dist/main.js init
+node dist/main.js check                               # credentials and scopes, reads no data
+node dist/main.js backup
+node dist/main.js show
+```
+
+Exit codes: `0` clean, `1` failed, `2` finished with findings.
+
+To encrypt, run `node dist/main.js keygen --out age.key`, put the printed
+recipient in the config, and keep `age.key` off the backup host.
+
+## Still to come before v0.1
+
+- S3-compatible storage, a Docker image, and a run against a real portal.
+- Jira Cloud support is planned for v0.2.
 
 ## What it does not do
 
-- **No restore in v0.1.** Undoing a bulk change in HubSpot is planned for v0.4. Until then, the tool keeps the evidence and the old values; putting them back is manual.
+- **No restore.** `saas-backup restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then the tool keeps the evidence and the old values; putting them back is manual.
+- **Not yet run against a real HubSpot portal.** Everything is tested against a fake HubSpot API built from the published documentation. That catches a great deal, and it does not catch what the documentation gets wrong.
 - **Not real time.** It runs on a schedule. An alert arrives after the next run, not the moment damage happens.
 - **Not everything in each app.** v0.1 covers HubSpot's core CRM objects only. Marketing emails, workflows, dashboards and engagements are not backed up.
 - **Not a hosted service.** You run it yourself. There is no account, no cloud backend and no telemetry.
