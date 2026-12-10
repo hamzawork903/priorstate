@@ -457,6 +457,29 @@ Read in HubSpot's own 2026-03 OpenAPI specification (`GET /crm/objects/2026-03/c
 3. **`propertiesWithHistory` returns `timestamp`, `sourceType`, `sourceId` and `sourceLabel` per value.** This gives the actor behind each change, which the bulk-overwrite and actor-spike detectors need. It reduces the objects returned per request, so it is requested only for flagged records.
 4. **Dependency licences** (npm registry): `age-encryption` 0.3.1 is BSD-3-Clause; `commander`, `zod`, `pino`, `vitest`, `fast-check` and `tsx` are MIT; `typescript` 7 is Apache-2.0; `@aws-sdk/client-s3` is Apache-2.0. `yaml` is ISC and `nodemailer` is MIT-0, both outside the allowed list; see section 16 for what replaced them.
 
+### Checked later, during implementation
+
+10. **Conditional writes on S3-compatible stores.** Cloudflare R2 documents
+    `If-None-Match` on `PutObject`, and MinIO's S3 compatibility page lists it.
+    Backblaze B2 has been reported to answer `501 Not Implemented`, and older
+    MinIO and Ceph builds may ignore it. Community reports, not vendor
+    documentation, in the B2 case. *Resolved by not depending on the answer:
+    `S3Backend.checkCapabilities` probes the bucket at open time and refuses
+    both a store that rejects a conditional write and one that accepts a
+    conditional write over an existing object. A compatibility list in a README
+    goes stale; a probe does not.*
+
+12. **Whether Rewind or ProBackup alert on mass changes.** **Yes, ProBackup
+    does.** Its "Smart Alerts", on Pro and Premium plans, flag an unusual
+    number of changed or deleted records — a sudden drop in contacts is the
+    example given. *This falsified the original prior-art verdict.* The README
+    and PRIOR-ART.md have been corrected: the claim is now "the first open,
+    self-hosted tool to do this", not "the first tool to do this". Whether a
+    field-level overwrite judged by value concentration raises a Smart Alert is
+    not stated anywhere found, and the sources are vendor marketing rather than
+    documentation, so that distinction is recorded as unconfirmed rather than
+    used as a differentiator.
+
 ### Still to verify
 
 5. The maximum `limit` on 2026-03 list endpoints, and how far `propertiesWithHistory` reduces it.
@@ -464,6 +487,11 @@ Read in HubSpot's own 2026-03 OpenAPI specification (`GET /crm/objects/2026-03/c
 7. Rate limits that apply to HubSpot service keys specifically.
 8. Whether Atlassian offers scoped, read-only API tokens for Jira Cloud.
 9. Status of Jira's changelog bulk fetch endpoint, and the outcome of RFC-160 on audit records.
-10. Conditional-write support on S3, R2, B2 and MinIO, for the lock.
 11. HubSpot and Atlassian API terms on storing exported data.
-12. **Whether Rewind or ProBackup alert on mass changes.** This decides whether the README can call the alerts unique or only "open and self-hosted". The most important open item.
+13. **Whether the SigV4 implementation produces signatures AWS accepts.** The
+    fake S3 re-signs with the same code, so the tests prove internal
+    consistency, not compatibility. Only a run against a real endpoint settles
+    this, and nothing should claim S3 support without one.
+14. **Whether a run against a real HubSpot portal matches the fake.** Every
+    test runs against a fake built from HubSpot's published specification. That
+    catches a great deal and cannot catch what the specification gets wrong.

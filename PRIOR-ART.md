@@ -6,12 +6,39 @@
 
 **The gap is real for the combination this project targets.**
 
-No open-source tool was found that backs up HubSpot and Jira Cloud to user-owned storage with mass-change alerts. But two narrower claims must not be made:
+No open-source tool was found that backs up HubSpot and Jira Cloud to user-owned storage with mass-change alerts. But three narrower claims must not be made:
 
 - **Jira backup alone is taken.** `jira-project-backup-restore` (MIT) already backs up *and restores* Jira Cloud projects. This project must not present Jira backup as new.
 - **Backup engines exist.** Plakar is a mature, active backup engine with a plugin SDK. It has no HubSpot, Jira, Slack or Confluence integration today, but it could add them.
+- **Mass-change alerting is not new.** See the correction below. ProBackup ships it commercially.
 
-What is unclaimed: **HubSpot backup** (the open side is effectively empty) and **mass-change detection** (no open tool found does it for any SaaS app).
+What is unclaimed: **HubSpot backup on the open side** (effectively empty), and **mass-change detection in any open-source tool** (none found, for any SaaS app).
+
+### Correction, 9 December 2026
+
+The original verdict said mass-change detection was unclaimed outright. That
+was wrong, and it was the single most load-bearing claim in this file.
+
+**ProBackup has "Smart Alerts"**, on its Pro and Premium plans, described as
+flagging an unusual number of changed or deleted records — the example given is
+a sudden drop in backed-up contacts, so a mass deletion is caught in hours.
+That is the same idea as this project's mass-deletion detector.
+
+What this changes:
+
+- The README and any description of this project **must not** say that alerting
+  on mass changes is something nothing else does. It must say "open-source" or
+  "self-hosted" when making that claim.
+- What still appears unclaimed, on the evidence found: alerting on a **bulk
+  overwrite** judged by how concentrated the new values are, rather than by
+  volume alone. ProBackup's published descriptions are about counts of changed
+  or deleted records; none states that a field-level overwrite raises an alert,
+  or gives a threshold. **This is vendor marketing copy, not documentation, and
+  it is not strong evidence either way.** Treat the distinction as unconfirmed
+  rather than as a differentiator, until someone reads ProBackup's product
+  documentation or tests it.
+- Rewind: no alerting feature found in its materials. Absence of evidence only;
+  its product pages were not read in full.
 
 ## How this was checked
 
@@ -46,8 +73,8 @@ Limits: GitHub search ranks by stars and only the top 15 per query were examined
 
 | Product | Covers | Pricing found | Evidence | Note |
 |---|---|---|---|---|
-| Rewind | Jira, Confluence, GitHub, HubSpot, Miro and others | About $4.00 per user per month for Jira at launch in 2022; AWS Marketplace listings around $4,000 a year for 100 Jira users | Summary | Hosted. Restores. **Whether it alerts on mass changes was not checked** |
-| ProBackup | 22 platforms including Jira, HubSpot, Notion, Slack, GitHub | Sources conflict: $29 per user per month, or about $69 a month flat | Summary | Broadest coverage found |
+| Rewind | Jira, Confluence, GitHub, HubSpot, Miro and others | About $4.00 per user per month for Jira at launch in 2022; AWS Marketplace listings around $4,000 a year for 100 Jira users | Summary | Hosted. Restores. No alerting feature found, but its product pages were not read in full |
+| ProBackup | 22 platforms including Jira, HubSpot, Notion, Slack, GitHub | Sources conflict: $29 per user per month, or about $69 a month flat | Summary | Broadest coverage found. **Has "Smart Alerts" on Pro and Premium: an unusual number of changed or deleted records, such as a sudden drop in contacts.** The closest thing to this project's detectors |
 | BackupLABS | GitHub, GitLab, Jira, Bitbucket, Trello, Notion, Shopify | Not found | Summary | Restores to source or as a ZIP |
 | SimpleBackups | GitHub, GitLab, Notion, Linear | Not found | Summary | Hosted |
 | CloudAlly (OpenText) | Microsoft 365, Google Workspace, Salesforce, Box, Dropbox | Not found | Summary | Enterprise. No Jira or HubSpot |
@@ -77,7 +104,10 @@ Nothing found has all of these together:
 4. **Detection of mass deletion and bulk overwrite, with alerts.**
 5. A permissive licence and visible maintenance.
 
-Item 4 is the one nothing open does, for any SaaS app.
+Item 4 is the one nothing **open-source** does, for any SaaS app. ProBackup
+does something like it commercially; see the correction at the top of this
+file. The honest claim is "the first open, self-hosted tool to do this", not
+"the first tool to do this".
 
 ## Not checked
 

@@ -25,6 +25,14 @@ export default tseslint.config(
     rules: { "@typescript-eslint/no-non-null-assertion": "off" },
   },
   {
+    // Developer scripts print to a terminal and are never shipped: they are
+    // not in the package files list and not in the Docker image. They touch
+    // no credentials and no vendor data, so the console rule, which exists to
+    // keep secrets out of logs, has nothing to protect here.
+    files: ["scripts/**/*.ts"],
+    rules: { "no-restricted-globals": "off" },
+  },
+  {
     // Build configuration sits outside the TypeScript project, so the
     // type-aware rules have no type information for it.
     files: ["*.config.js", "*.config.ts"],

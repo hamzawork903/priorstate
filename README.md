@@ -18,7 +18,7 @@ Deletions are visible. Bulk overwrites are silent: the records still exist, with
 ## What works today
 
 - Backs up HubSpot contacts, companies, deals and tickets, including the properties your portal defines rather than only HubSpot's defaults, plus pipeline and property configuration. Associations are opt-in per type.
-- Stores every version as plain JSON in a [documented folder layout](FORMAT.md), on local disk or in any S3-compatible bucket (AWS, MinIO, Garage, Wasabi, R2), writing a new version only when a record's content actually changes.
+- Stores every version as plain JSON in a [documented folder layout](FORMAT.md), on local disk or in an S3-compatible bucket, writing a new version only when a record's content actually changes.
 - Encrypts with the open [age](https://age-encryption.org) format. The backup machine holds only the public key, so it can write backups but not read old ones.
 - Detects mass deletion, bulk overwrite, unusual volume, actor spikes and its own failures; writes a report every run and sends a webhook alert, once per incident rather than once per run.
 - Shows any record as it was at a point in time, and verifies that stored files match what each run recorded and that the run chain is unbroken, without needing the private key.
@@ -56,9 +56,32 @@ replace `store.path` with `store.s3`:
 }
 ```
 
-The bucket must support conditional writes (`If-None-Match`), because that is
-how the run lock works. This is checked when the store is opened, not during an
-incident.
+The bucket must support conditional writes (`If-None-Match: *`), because that
+is how the run lock works. AWS S3, Cloudflare R2 and current MinIO builds
+document support for it; Backblaze B2 has been reported to answer `501 Not
+Implemented`, and older MinIO and Ceph builds may not support it either. Rather
+than rely on a compatibility list, `saas-backup` probes the bucket when it
+opens the store: it refuses one that rejects a conditional write, and also one
+that *accepts* a conditional write over an object that already exists, since
+that would make the lock appear to work while two runs wrote at once.
+
+This has not yet been run against a real bucket of any kind. See
+[SECURITY.md](SECURITY.md).
+
+## Speed
+
+Measured against the fake HubSpot on a laptop, writing to local disk
+(`npx tsx scripts/bench.ts`):
+
+| | Per record | 50,000 records |
+|---|---:|---:|
+| First run, every record new | ~7.9ms | ~6.5 minutes |
+| Later runs, nothing changed | ~0.04ms | a few seconds |
+
+The first run is dominated by writing and flushing one file per record. Later
+runs are incremental: they ask the vendor only for records changed since the
+last run, so their cost follows how much actually changed, not how large the
+portal is. Against a real API the vendor's rate limit will dominate both.
 
 ## Still to come before v0.1
 
@@ -76,14 +99,20 @@ incident.
 
 ## Related work
 
-Checked 9 December 2026. Details and evidence depth are in [DESIGN.md](DESIGN.md#5-related-work).
+Checked 9 December 2026. Details, evidence depth and a correction to an earlier
+claim are in [PRIOR-ART.md](PRIOR-ART.md).
+
+**This is not the first tool to alert on mass changes.** ProBackup does it
+commercially. What appears to be unclaimed is doing it in an open, self-hosted
+tool, where the data stays in storage you own.
 
 | Project | What it is | How this project differs |
 |---|---|---|
 | [Plakar](https://github.com/PlakarKorp/plakar) (ISC) | General backup engine with about 45 integrations, mostly infrastructure | No HubSpot or Jira integration found. Binary store. No change alerts |
 | [jira-project-backup-restore](https://github.com/davidmalko87/jira-project-backup-restore) (MIT) | Backs up and restores Jira Cloud projects | Jira only, and it already restores, which this project does not yet. If you need Jira restore today, use it |
 | [Alih](https://github.com/rinorouu/alih) (Apache-2.0) | Verified local SaaS archive for ClickUp and Notion | Different apps; no alerts |
-| Rewind, ProBackup, BackupLABS | Commercial hosted backup | Hosted, priced per user or per GB, and they restore. Whether they alert on mass changes has not been checked |
+| [ProBackup](https://www.probackup.io/integration/hubspot) | Commercial hosted backup, 22 platforms | **Its "Smart Alerts" already flag an unusual number of changed or deleted records**, on paid tiers. The closest thing to this project's detectors. It is hosted, so the vendor holds a copy of your data, and it restores, which this does not |
+| Rewind, BackupLABS | Commercial hosted backup | Hosted, priced per user or per GB, and they restore. No alerting feature found in Rewind's materials, though its pages were not read in full |
 
 ## Licence
 

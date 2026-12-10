@@ -57,6 +57,22 @@ that CRM to storage. The threat model follows from those two facts.
   cannot delete from, such as a bucket with object lock or a separate account,
   is the operator's decision. The tool does not enforce it.
 
+### What an encrypted store still reveals
+
+Encryption covers record contents. It does not hide the shape of the store, and
+anyone who can list it can see:
+
+- which connectors and object types are backed up;
+- every record id, because ids appear in paths;
+- how many records exist, how many versions each has, and when each version was
+  written;
+- every run's counts, findings and reports, which are deliberately unencrypted
+  so a store can be verified without the private key.
+
+For most users that is an acceptable trade for being able to check a backup
+without holding the key. If record ids are themselves sensitive in your
+setting, this tool is not a good fit as it stands.
+
 ## Handling keys
 
 - Generate with `saas-backup keygen --out age.key`. The file is written mode
