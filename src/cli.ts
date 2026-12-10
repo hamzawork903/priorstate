@@ -27,6 +27,7 @@ import { WebhookChannel, type Channel } from "./core/alert.js";
 import type { AllowLists, Thresholds } from "./core/detect.js";
 import { createLogger } from "./log.js";
 import { runJob } from "./core/job.js";
+import { changedValues, exportRecords, versionsToCompare } from "./core/inspect.js";
 import { verifyStore } from "./core/verify.js";
 import { AgeCipher, generateKeyPair, PlaintextCipher, type Cipher } from "./store/cipher.js";
 import type { Backend } from "./store/backend.js";
@@ -304,6 +305,85 @@ export function buildProgram(io: Io = stdio): Command {
     });
 
   program
+    .command("diff")
+    .argument("<connector>", "connector id, such as hubspot or jira")
+    .argument("<type>", "record type, such as deals or issues")
+    .argument("<id>", "the vendor's record id")
+    .description("Show what changed between two stored versions of a record")
+    .option("--from <when>", "compare the version in force at this time (ISO 8601)")
+    .option("--to <when>", "against the version in force at this time (ISO 8601)")
+    .action(async (connector: string, type: string, id: string, options: { from?: string; to?: string }) => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: false });
+
+      const pair = await versionsToCompare(store, connector, type, id, {
+        ...(options.from === undefined ? {} : { from: parseWhen(options.from, "--from") }),
+        ...(options.to === undefined ? {} : { to: parseWhen(options.to, "--to") }),
+      });
+
+      if (pair === undefined) {
+        io.err(`No stored versions of ${connector}/${type}/${id} in that range.`);
+        process.exitCode = EXIT_FAILED;
+        return;
+      }
+
+      if (pair.beforeFile === pair.afterFile) {
+        io.out(`Only one version applies: ${pair.afterFile}. Nothing to compare.`);
+        return;
+      }
+
+      io.out(`${pair.beforeFile}  ->  ${pair.afterFile}`);
+      const changes = changedValues(pair.before.data, pair.after.data);
+      if (changes.length === 0) {
+        io.out("No field changed. The versions differ only in fields excluded from the hash.");
+        return;
+      }
+
+      for (const change of changes) {
+        io.out(`  ${change.field}`);
+        io.out(`    - ${render(change.before)}`);
+        io.out(`    + ${render(change.after)}`);
+      }
+    });
+
+  program
+    .command("export")
+    .argument("<connector>", "connector id, such as hubspot or jira")
+    .description("Write every record as it stood at a moment, as JSON lines")
+    .option("--type <type>", "only this type")
+    .option("--at <when>", "the moment to export (ISO 8601); defaults to the newest version")
+    .option("--include-deleted", "include records that were gone by then, as nulls", false)
+    .action(async (connector: string, options: { type?: string; at?: string; includeDeleted: boolean }) => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: false });
+
+      let count = 0;
+      for await (const record of exportRecords({
+        store,
+        connector,
+        ...(options.type === undefined ? {} : { type: options.type }),
+        ...(options.at === undefined ? {} : { at: parseWhen(options.at, "--at") }),
+        includeDeleted: options.includeDeleted,
+      })) {
+        // One JSON object per line, so the output streams and a reader can
+        // stop early without holding the whole store in memory.
+        io.out(
+          JSON.stringify({
+            connector: record.connector,
+            type: record.type,
+            id: record.id,
+            data: record.version?.data ?? null,
+            modifiedAt: record.version?.modifiedAt ?? null,
+            deleted: record.version === null,
+          }),
+        );
+        count += 1;
+      }
+
+      if (count === 0) io.err(`No records stored for ${connector}.`);
+    });
+
+  program
     .command("restore")
     .description("Not implemented yet")
     .action(() => {
@@ -320,6 +400,23 @@ export function buildProgram(io: Io = stdio): Command {
 }
 
 // ---- helpers ------------------------------------------------------------
+
+/** A timestamp from the command line. Refused rather than guessed at. */
+function parseWhen(value: string, flag: string): Date {
+  const at = Date.parse(value);
+  if (Number.isNaN(at)) {
+    throw new ConfigError(`${flag} is not a time: "${value}". Use ISO 8601, such as 2026-12-09T06:00:00Z.`);
+  }
+  return new Date(at);
+}
+
+/** One value on one line, short enough to read. */
+function render(value: unknown): string {
+  if (value === undefined) return "(absent)";
+  const text = typeof value === "string" ? value : JSON.stringify(value);
+  const oneLine = (text ?? "null").replaceAll("\n", "\\n");
+  return oneLine.length > 200 ? `${oneLine.slice(0, 200)}… (${String(oneLine.length)} characters)` : oneLine;
+}
 
 async function load(program: Command): Promise<Config> {
   const options = program.opts<{ config: string; allowLiteralSecrets: boolean }>();

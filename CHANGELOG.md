@@ -26,6 +26,11 @@ v0.1.0; when it does, the change will be listed here.
 - **Configuration snapshots.** Written under `config/<connector>/<fetchedAt>/`
   as the format already specified; nothing wrote them before. An identical
   snapshot is not written again.
+- **`diff` and `export`.** `diff` prints the values that changed between two
+  stored versions of a record; `export` streams every record as it stood at a
+  moment, one JSON object per line. These are the only places field values
+  leave the store, and both are asked for by a person who already holds the
+  private key — run reports still carry hashes only.
 - **Storage.** A content-addressed store of record versions on local disk, with
   atomic writes, a run lock that survives a crashed run, and a manifest chain
   that makes a deleted or edited run visible.
@@ -51,6 +56,16 @@ v0.1.0; when it does, the change will be listed here.
 - **Config.** Credentials are read from the environment via `${NAME}`, and the
   loader refuses a value that looks like a real credential written into the
   file.
+
+### Fixed
+
+- **Deletion detection for ids that are not path-safe.** The store listed
+  record ids as encoded path segments, so an id containing a slash, a space or
+  a non-ASCII character never matched the vendor's own id and the record would
+  have been reported deleted on every run. Ids now come back as the vendor
+  spells them, read from inside the file for ids too long to keep in a path.
+  Neither HubSpot nor Jira issues such ids today, so nothing in practice was
+  affected.
 
 ### Not included
 

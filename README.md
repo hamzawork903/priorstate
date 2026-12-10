@@ -24,6 +24,7 @@ Deletions are visible. Bulk overwrites are silent: the records still exist, with
 - Encrypts with the open [age](https://age-encryption.org) format. The backup machine holds only the public key, so it can write backups but not read old ones.
 - Detects mass deletion, bulk overwrite, unusual volume, actor spikes and its own failures; writes a report every run and sends a webhook alert, once per incident rather than once per run.
 - Shows any record as it was at a point in time, and verifies that stored files match what each run recorded and that the run chain is unbroken, without needing the private key.
+- `diff` prints the values that changed between two stored versions of a record, and `export` streams every record as it stood at a given moment, one JSON object per line. Together they are the honest answer to "get my old values back" until a real restore exists.
 
 ## Try it
 
@@ -36,6 +37,14 @@ node dist/main.js init
 node dist/main.js check                               # credentials and scopes, reads no data
 node dist/main.js backup
 node dist/main.js show
+```
+
+After a bad change, the two commands that answer "what did this look like
+before?":
+
+```bash
+node dist/main.js diff hubspot deals 1844123          # what changed, with values
+node dist/main.js export hubspot --at 2026-12-08T06:00:00Z > before.jsonl
 ```
 
 Exit codes: `0` clean, `1` failed, `2` finished with findings.
@@ -109,7 +118,7 @@ is skipped rather than failing the run.
 
 ## What it does not do
 
-- **No restore.** `saas-backup restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then the tool keeps the evidence and the old values; putting them back is manual.
+- **No restore.** `saas-backup restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then `diff` and `export` get the old values out of the store; putting them back into the vendor is manual.
 - **Not yet run against a real HubSpot portal or Jira site.** Everything is tested against fake APIs built from the published documentation. That catches a great deal, and it does not catch what the documentation gets wrong. Two Jira behaviours the documentation does not settle — whether `changelog/bulkfetch` exists on every site, and how the enhanced search endpoint signals its last page — are coded defensively rather than assumed.
 - **Jira deletions can only ever be "missing".** Jira Cloud has no issue-level trash and no endpoint that lists deleted issues, and it answers `404` both for an issue that is gone and for one your account cannot see. So the tool reports issues that stopped appearing, and does not claim to know why.
 - **Not real time.** It runs on a schedule. An alert arrives after the next run, not the moment damage happens.

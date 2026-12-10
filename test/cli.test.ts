@@ -423,3 +423,118 @@ describe("saas-backup backup", () => {
     expect(io.stderr).toContain("FORMAT.md");
   });
 });
+
+describe("saas-backup diff and export", () => {
+  async function configuredAgainstFake(): Promise<string> {
+    const path = join(dir, "config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        store: { path: join(dir, "store") },
+        connectors: [
+          { kind: "hubspot", token: "${TEST_HUBSPOT_TOKEN}", types: ["deals"], baseUrl: fake.url },
+        ],
+      }),
+    );
+    process.env.TEST_HUBSPOT_TOKEN = "pat-test-token";
+    return path;
+  }
+
+  it(
+    "shows the values that changed between two stored versions",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+
+      const deal = fake.seed("deals", { dealname: "Acme renewal", amount: "48000" });
+      await run(["--config", config, "backup"], io);
+
+      // A version file is named for the second it was written, so two runs
+      // inside one second would collide.
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      fake.update("deals", deal.id, { amount: "0" });
+      await run(["--config", config, "backup"], io);
+
+      const diffed = capture();
+      expect(await run(["--config", config, "diff", "hubspot", "deals", deal.id], diffed)).toBe(
+        EXIT_OK,
+      );
+
+      // A person at a terminal with the private key asked for their own data,
+      // so unlike a run report this does print values.
+      expect(diffed.stdout).toContain("properties.amount");
+      expect(diffed.stdout).toContain("- 48000");
+      expect(diffed.stdout).toContain("+ 0");
+      expect(diffed.stdout).not.toContain("properties.dealname");
+    },
+    SLOW,
+  );
+
+  it(
+    "says so rather than guessing when a record was never stored",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+
+      const missing = capture();
+      expect(await run(["--config", config, "diff", "hubspot", "deals", "nope"], missing)).toBe(
+        EXIT_FAILED,
+      );
+      expect(missing.stderr).toContain("No stored versions");
+    },
+    SLOW,
+  );
+
+  it(
+    "refuses a time it cannot parse instead of exporting the wrong moment",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+
+      const bad = capture();
+      expect(await run(["--config", config, "export", "hubspot", "--at", "last tuesday"], bad)).toBe(
+        EXIT_FAILED,
+      );
+      expect(bad.stderr).toContain("is not a time");
+    },
+    SLOW,
+  );
+
+  it(
+    "exports one JSON object per line, and honours a point in time",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+
+      const deal = fake.seed("deals", { dealname: "Acme renewal", amount: "48000" });
+      await run(["--config", config, "backup"], io);
+      const beforeTheDamage = new Date().toISOString();
+
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+      fake.update("deals", deal.id, { amount: "0" });
+      await run(["--config", config, "backup"], io);
+
+      const now = capture();
+      expect(await run(["--config", config, "export", "hubspot"], now)).toBe(EXIT_OK);
+      const current = JSON.parse(now.stdout.trim()) as {
+        id: string;
+        data: { properties: { amount: string } };
+      };
+      expect(current.id).toBe(deal.id);
+      expect(current.data.properties.amount).toBe("0");
+
+      const earlier = capture();
+      await run(["--config", config, "export", "hubspot", "--at", beforeTheDamage], earlier);
+      const old = JSON.parse(earlier.stdout.trim()) as { data: { properties: { amount: string } } };
+
+      // This is what the tool is for: the value before the overwrite, out of
+      // the store and into a file, with no restore command needed.
+      expect(old.data.properties.amount).toBe("48000");
+    },
+    SLOW,
+  );
+});
