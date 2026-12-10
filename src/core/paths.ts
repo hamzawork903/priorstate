@@ -115,6 +115,17 @@ export function configPath(
   ).concat(`.json${encrypted ? ".age" : ""}`);
 }
 
+/**
+ * Path of one prune record: what a prune removed, and why.
+ *
+ * Kept forever. These are what tells `verify` that a file the manifest records
+ * is absent on purpose rather than lost, so deleting them would turn a tidy
+ * store into one that looks corrupted.
+ */
+export function prunePath(prunedAt: Date): string {
+  return joinPath("prunes", `${timestampForPath(prunedAt)}.json`);
+}
+
 /** Directory holding one run's manifest and reports. */
 export function runDir(runId: string): string {
   return joinPath("runs", encodeSegment(runId));

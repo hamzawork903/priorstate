@@ -28,6 +28,7 @@ import type { AllowLists, Thresholds } from "./core/detect.js";
 import { createLogger } from "./log.js";
 import { runJob } from "./core/job.js";
 import { changedValues, exportRecords, versionsToCompare } from "./core/inspect.js";
+import { applyPrune, planPrune } from "./core/prune.js";
 import { verifyStore } from "./core/verify.js";
 import { AgeCipher, generateKeyPair, PlaintextCipher, type Cipher } from "./store/cipher.js";
 import type { Backend } from "./store/backend.js";
@@ -302,6 +303,85 @@ export function buildProgram(io: Io = stdio): Command {
         io.err(`    ${problem.detail}`);
       }
       process.exitCode = EXIT_FAILED;
+    });
+
+  program
+    .command("prune")
+    .description("Remove old record versions the retention policy no longer keeps")
+    .option("--keep-days <days>", "keep every version written in this many days")
+    .option("--keep-run-files-days <days>", "also remove run reports older than this; manifests are kept")
+    .option("--blobs", "also remove attachments no surviving version refers to", false)
+    .option("--yes", "actually delete; without it this only shows the plan", false)
+    .action(async (options: {
+      keepDays?: string;
+      keepRunFilesDays?: string;
+      blobs: boolean;
+      yes: boolean;
+    }) => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: false });
+
+      const keepDays = Number(options.keepDays ?? config.retention?.keepVersionsForDays);
+      if (!Number.isFinite(keepDays)) {
+        io.err("Set --keep-days, or retention.keepVersionsForDays in the config.");
+        io.err("There is no default: how long your old values are worth keeping is not ours to guess.");
+        process.exitCode = EXIT_FAILED;
+        return;
+      }
+
+      const keepRunFilesDays =
+        options.keepRunFilesDays === undefined
+          ? config.retention?.keepRunFilesForDays
+          : Number(options.keepRunFilesDays);
+
+      const plan = await planPrune({
+        store,
+        policy: {
+          keepVersionsForDays: keepDays,
+          ...(keepRunFilesDays === undefined ? {} : { keepRunFilesForDays: keepRunFilesDays }),
+          blobs: options.blobs || config.retention?.blobs === true,
+        },
+      });
+
+      io.out(
+        `Scanned ${String(plan.recordsScanned)} record(s). ` +
+          `${String(plan.versionsKept)} version(s) stay; ${String(plan.candidates.length)} file(s) would go.`,
+      );
+      io.out(
+        `Every record stays readable as it was at any time from ` +
+          `${plan.versionCutoff.toISOString()} onwards.`,
+      );
+      for (const warning of plan.warnings) io.err(`warn: ${warning}`);
+
+      const byReason = new Map<string, number>();
+      for (const candidate of plan.candidates) {
+        byReason.set(candidate.reason, (byReason.get(candidate.reason) ?? 0) + 1);
+      }
+      for (const [reason, count] of byReason) io.out(`  ${reason}: ${String(count)}`);
+
+      if (plan.candidates.length === 0) return;
+
+      if (!options.yes) {
+        io.out("");
+        io.out("Nothing was deleted. Re-run with --yes to carry this out.");
+        for (const candidate of plan.candidates.slice(0, 10)) io.out(`  ${candidate.path}`);
+        if (plan.candidates.length > 10) {
+          io.out(`  … and ${String(plan.candidates.length - 10)} more`);
+        }
+        return;
+      }
+
+      const result = await applyPrune(store, plan, "saas-backup");
+      io.out(`Removed ${String(result.removed)} file(s).`);
+      if (result.recordPath !== undefined) io.out(`Recorded in ${result.recordPath}.`);
+
+      if (result.failed.length > 0) {
+        io.err(`${String(result.failed.length)} file(s) could not be removed:`);
+        for (const failure of result.failed.slice(0, 10)) {
+          io.err(`  ${failure.path}: ${failure.detail}`);
+        }
+        process.exitCode = EXIT_FAILED;
+      }
     });
 
   program

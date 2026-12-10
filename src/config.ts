@@ -117,6 +117,17 @@ export const configSchema = z.object({
   attachments: z.enum(["auto", "never"]).optional(),
   /** "never" skips the vendor's configuration: pipelines, fields, statuses. */
   config: z.enum(["auto", "never"]).optional(),
+  /**
+   * What `prune` keeps. There is no default: how long your old values are
+   * worth keeping is not something a backup tool should decide for you.
+   */
+  retention: z
+    .object({
+      keepVersionsForDays: z.number().int().min(1),
+      keepRunFilesForDays: z.number().int().min(1).optional(),
+      blobs: z.boolean().optional(),
+    })
+    .optional(),
 });
 export type Config = z.infer<typeof configSchema>;
 

@@ -538,3 +538,58 @@ describe("saas-backup diff and export", () => {
     SLOW,
   );
 });
+
+describe("saas-backup prune", () => {
+  async function configuredAgainstFake(): Promise<string> {
+    const path = join(dir, "config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        store: { path: join(dir, "store") },
+        connectors: [
+          { kind: "hubspot", token: "${TEST_HUBSPOT_TOKEN}", types: ["deals"], baseUrl: fake.url },
+        ],
+      }),
+    );
+    process.env.TEST_HUBSPOT_TOKEN = "pat-test-token";
+    return path;
+  }
+
+  it("will not run without a retention window", async () => {
+    const io = capture();
+    const config = await configuredAgainstFake();
+    await run(["--config", config, "init"], io);
+
+    const pruned = capture();
+    expect(await run(["--config", config, "prune"], pruned)).toBe(EXIT_FAILED);
+
+    // There is no sensible default for how long someone's old values are
+    // worth keeping, and guessing one would delete data nobody agreed to.
+    expect(pruned.stderr).toContain("--keep-days");
+  });
+
+  it(
+    "shows the plan and deletes nothing without --yes",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+
+      fake.seedMany("deals", 3, (i) => ({ dealname: `Deal ${String(i)}` }));
+      await run(["--config", config, "backup"], io);
+
+      const planned = capture();
+      expect(await run(["--config", config, "prune", "--keep-days", "1"], planned)).toBe(EXIT_OK);
+
+      expect(planned.stdout).toContain("Scanned 3 record(s)");
+      expect(planned.stdout).toContain("stays readable");
+      // One version each, all of it inside the window: a fresh store has
+      // nothing to prune, and says so rather than finding something to do.
+      expect(planned.stdout).toContain("0 file(s) would go");
+
+      const verified = capture();
+      expect(await run(["--config", config, "verify"], verified)).toBe(EXIT_OK);
+    },
+    SLOW,
+  );
+});

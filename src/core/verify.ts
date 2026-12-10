@@ -17,8 +17,14 @@
 import { NotFoundError } from "../store/backend.js";
 import type { Store } from "../store/store.js";
 import { hashBytes } from "./hash.js";
+import { prunedPaths } from "./prune.js";
 
-export type ProblemKind = "missing-file" | "wrong-hash" | "broken-chain" | "unreadable-manifest";
+export type ProblemKind =
+  | "missing-file"
+  | "wrong-hash"
+  | "broken-chain"
+  | "unreadable-manifest"
+  | "unreadable-prune";
 
 export interface VerifyProblem {
   kind: ProblemKind;
@@ -31,6 +37,8 @@ export interface VerifyResult {
   ok: boolean;
   runsChecked: number;
   filesChecked: number;
+  /** Files a run recorded that a prune removed on purpose. Not a problem. */
+  filesPruned: number;
   problems: VerifyProblem[];
 }
 
@@ -52,7 +60,21 @@ export async function verifyStore(options: VerifyOptions): Promise<VerifyResult>
     options.lastRuns === undefined ? allRunIds : allRunIds.slice(-options.lastRuns);
 
   let filesChecked = 0;
+  let filesPruned = 0;
   let runsChecked = 0;
+
+  // What a prune removed on purpose. Without this, a pruned store reports a
+  // missing file for every version it tidied away, and the one signal that
+  // matters — a file that went missing on its own — drowns in it.
+  const pruned = await prunedPaths(store);
+  for (const problem of pruned.problems) {
+    problems.push({
+      kind: "unreadable-prune",
+      runId: "(prune)",
+      path: problem.path,
+      detail: problem.detail,
+    });
+  }
 
   // The chain is only meaningful read in order, oldest first.
   for (const [index, runId] of runIds.entries()) {
@@ -105,9 +127,15 @@ export async function verifyStore(options: VerifyOptions): Promise<VerifyResult>
 
     for (const file of manifest.files) {
       let bytes: Uint8Array;
+      const prunedBy = pruned.paths.get(file.path);
+
       try {
         bytes = await store.backend.get(file.path);
       } catch (error) {
+        if (error instanceof NotFoundError && prunedBy !== undefined) {
+          filesPruned += 1;
+          continue;
+        }
         problems.push({
           kind: error instanceof NotFoundError ? "missing-file" : "wrong-hash",
           runId,
@@ -144,7 +172,7 @@ export async function verifyStore(options: VerifyOptions): Promise<VerifyResult>
     }
   }
 
-  return { ok: problems.length === 0, runsChecked, filesChecked, problems };
+  return { ok: problems.length === 0, runsChecked, filesChecked, filesPruned, problems };
 }
 
 function short(hash: string | null): string {

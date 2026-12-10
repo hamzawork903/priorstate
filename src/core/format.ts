@@ -144,6 +144,42 @@ export const manifestSchema = z.object({
 });
 export type Manifest = z.infer<typeof manifestSchema>;
 
+/** Why a prune removed a file. */
+export const pruneReasonSchema = z.enum([
+  /** An older version of a record, past the retention window. */
+  "superseded-version",
+  /** A run's report or change list, past the retention window. Manifests are never removed. */
+  "old-run-file",
+  /** An attachment no surviving version refers to. */
+  "unreferenced-blob",
+]);
+export type PruneReason = z.infer<typeof pruneReasonSchema>;
+
+/**
+ * What one prune removed.
+ *
+ * Kept forever, and chained to the prune before it, so a file the manifest
+ * records and the store no longer holds can be told apart from one that was
+ * lost. A prune record is evidence, and evidence that can be rewritten is
+ * worth less: a store on write-once storage is what makes this trustworthy.
+ */
+export const pruneRecordSchema = z.object({
+  format: z.literal(FORMAT_VERSION),
+  prunedAt: isoTimestamp,
+  tool: z.string(),
+  previousPruneId: z.string().nullable(),
+  previousPruneHash: sha256.nullable(),
+  policy: z.record(z.string(), z.unknown()),
+  removed: z.array(
+    z.object({
+      path: z.string().min(1),
+      reason: pruneReasonSchema,
+      size: z.number().int().nonnegative().optional(),
+    }),
+  ),
+});
+export type PruneRecord = z.infer<typeof pruneRecordSchema>;
+
 export const lockSchema = z.object({
   runId: z.string(),
   host: z.string(),

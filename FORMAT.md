@@ -28,11 +28,11 @@ A copy of this file is written into every store when it is created.
   runs/<runId>/changes.json
   runs/<runId>/report.md
   runs/<runId>/alerts.json
-  index/checkpoint-<runId>.json[.age]
+  prunes/<prunedAt>.json
   state/<connector>.json
 ```
 
-The `.age` suffix is present when encryption is on (the default). `store.json`, `lock.json`, `state/*.json` and everything under `runs/` are never encrypted: they hold counts, ids, checksums and timestamps, not record contents.
+The `.age` suffix is present when encryption is on (the default). `store.json`, `lock.json`, `state/*.json`, `prunes/*.json` and everything under `runs/` are never encrypted: they hold counts, ids, checksums and timestamps, not record contents.
 
 ### Path encoding
 
@@ -105,6 +105,30 @@ Pipelines, property definitions, issue types, statuses and similar are written i
 
 A run writes a snapshot only when its content differs from the last one written, which is recorded per object in the connector's state file. Backed up every fifteen minutes, an unchanged list would otherwise cost 96 identical copies a day.
 
+## Prune records
+
+`prune` removes old record versions, old run reports and unreferenced blobs. Every removal is written down at `prunes/<prunedAt>.json`:
+
+```json
+{
+  "format": 1,
+  "prunedAt": "2026-12-09T07:00:00Z",
+  "tool": "saas-backup",
+  "previousPruneId": "prunes/2026-11-09T07-00-00Z.json",
+  "previousPruneHash": "sha256:5e91…",
+  "policy": { "keepVersionsForDays": 90 },
+  "removed": [ { "path": "records/hubspot/deal/1844…/2026-06-01T06-00-12Z.json.age", "reason": "superseded-version" } ]
+}
+```
+
+`reason` is `superseded-version`, `old-run-file` or `unreferenced-blob`. Prune records are kept forever and chain to the one before them: that is what lets `verify` tell a file removed on purpose from one that was lost, and makes a prune record edited or deleted afterwards visible.
+
+Manifests are never removed, whatever the policy says. They are the integrity chain, and they are small.
+
+Pruning never leaves a gap in what the store can answer. A record keeps every version inside the retention window **and** the newest version written before it, because that is the version in force at the window's start.
+
+The record is written after the deletions, not before, so a prune interrupted halfway leaves files already gone and unrecorded — which `verify` reports, as it should. A record claiming a deletion that never happened would be worse.
+
 ## Run directory
 
 `manifest.json` is the integrity record:
@@ -132,9 +156,9 @@ Because each manifest names the previous manifest's hash, the manifests form a c
 
 ## Index
 
-`index/checkpoint-<runId>.json` lists every record id in the store with its current version file name and content hash, per connector and type. One is written on the first run and every N runs after that (default 7). State between checkpoints is reconstructed by applying each later run's `changes.json`.
+There is none, and the format no longer reserves a place for one.
 
-The index is an optimisation. Losing it costs a directory walk, not data.
+An `index/checkpoint-<runId>.json` was specified here, listing every record id with its current version file and content hash. It was dropped after measurement: `scripts/bench.ts` showed a steady-state run already costs about 0.04ms per record, and a first run's cost is nearly all in writing files, which an index does not help. A format should not carry a file nothing writes.
 
 ## State
 

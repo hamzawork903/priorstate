@@ -26,6 +26,13 @@ v0.1.0; when it does, the change will be listed here.
 - **Configuration snapshots.** Written under `config/<connector>/<fetchedAt>/`
   as the format already specified; nothing wrote them before. An identical
   snapshot is not written again.
+- **`prune` and a retention policy.** Removes record versions outside the
+  retention window, old run reports and attachments nothing refers to. It
+  shows its plan and deletes nothing without `--yes`; it never removes a
+  record's only version, a run's manifest, or the version in force at the
+  start of the window; and it writes a chained prune record of what went, so
+  `verify` still passes on a tidied store and a file that went missing on its
+  own is still reported. There is no default retention window, on purpose.
 - **`diff` and `export`.** `diff` prints the values that changed between two
   stored versions of a record; `export` streams every record as it stood at a
   moment, one JSON object per line. These are the only places field values

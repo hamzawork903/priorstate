@@ -25,6 +25,7 @@ Deletions are visible. Bulk overwrites are silent: the records still exist, with
 - Detects mass deletion, bulk overwrite, unusual volume, actor spikes and its own failures; writes a report every run and sends a webhook alert, once per incident rather than once per run.
 - Shows any record as it was at a point in time, and verifies that stored files match what each run recorded and that the run chain is unbroken, without needing the private key.
 - `diff` prints the values that changed between two stored versions of a record, and `export` streams every record as it stood at a given moment, one JSON object per line. Together they are the honest answer to "get my old values back" until a real restore exists.
+- `prune` keeps a long-running store from growing forever. It shows its plan and deletes nothing until you pass `--yes`, it never removes a record's only version or a run's manifest, and it keeps the version in force at the start of the retention window so every record stays readable at every moment inside it. What it removed is written down, so `verify` still passes and a file that went missing on its own is still reported.
 
 ## Try it
 
