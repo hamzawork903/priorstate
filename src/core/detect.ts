@@ -125,6 +125,11 @@ export function detect(options: DetectOptions): Finding[] {
 
   for (const type of options.run.types) {
     if (allow.types?.includes(type.type) === true) continue;
+
+    // The first run for a type stores everything, so every count is at its
+    // maximum and every comparison is against nothing. Findings here would be
+    // guaranteed false positives on the day someone installs the tool.
+    if (type.totalBefore === 0) continue;
     findings.push(
       ...massDeletion(options.run, type, thresholds),
       ...bulkOverwrite(options.run, type, thresholds, allow),

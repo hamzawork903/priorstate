@@ -20,6 +20,9 @@ import type { Connector, FetchedRecord, TypeInfo } from "../connectors/types.js"
 import { QuotaExhaustedError } from "../connectors/http.js";
 import type { ConnectorState, Manifest, RunStatus, TypeCounts } from "./format.js";
 import { FORMAT_VERSION, toJsonBytes } from "./format.js";
+import type { ActorCount, RunSummary } from "./detect.js";
+import type { FieldSummary } from "./diff.js";
+import { diffFields, FieldTally } from "./diff.js";
 import { contentHashExcluding } from "./hash.js";
 import { timestampForPath } from "./paths.js";
 import type { Store, WrittenFile } from "../store/store.js";
@@ -59,15 +62,37 @@ export interface Progress {
   written: number;
 }
 
-/** What one run did, per type. */
+/** What one run did, per type. This is what the detectors read. */
 export interface TypeResult extends TypeCounts {
   type: string;
+  /** Records stored for this type before the run. Shares are measured against it. */
+  totalBefore: number;
   /** Ids whose content changed, for the detectors. */
   changedIds: string[];
   createdIds: string[];
   deletedIds: string[];
   missingIds: string[];
+  /** Per field: how many records changed it, and how concentrated the new values were. */
+  fields: FieldSummary[];
+  /** Who made the changes, where the vendor reports it. */
+  actors: ActorCount[];
+  /**
+   * True when the actors were counted from a sample of the changed records
+   * rather than all of them. Reported, never hidden: a share drawn from a
+   * sample is an estimate and the finding has to say so.
+   */
+  actorsSampled: boolean;
+  actorSampleSize: number;
 }
+
+/**
+ * How many changed records are asked about when attributing changes to actors.
+ *
+ * Vendors return change history one record at a time, so attributing a
+ * 50,000-record run would cost 50,000 requests. A sample answers "did one
+ * actor do nearly all of this" without that.
+ */
+export const ACTOR_SAMPLE_SIZE = 200;
 
 export interface RunResult {
   runId: string;
@@ -140,10 +165,15 @@ async function runInsideLock(
     const result: TypeResult = {
       type: type.name,
       ...EMPTY_COUNTS,
+      totalBefore: 0,
       changedIds: [],
       createdIds: [],
       deletedIds: [],
       missingIds: [],
+      fields: [],
+      actors: [],
+      actorsSampled: false,
+      actorSampleSize: 0,
     };
     // Pushed even when skipped, so the manifest shows a type with no counts
     // rather than omitting it. A missing type reads as "nothing to back up".
@@ -156,12 +186,27 @@ async function runInsideLock(
       continue;
     }
 
+    const tally = new FieldTally();
+    const base = { store, connector, type, state, result, files, now, tally };
+
     try {
-      await readChanges({ store, connector, type, state, result, files, now, checkpointEvery, lock, onProgress: options.onProgress });
-      await findDeletions({ store, connector, type, state, result, files, now, notes, mode: options.fullListing ?? "auto" });
+      // Counted before anything is written, so a share is measured against
+      // what was there, not against what this run has already added.
+      result.totalBefore = await countStored(store, connector.info.id, type.name);
+
+      await readChanges({
+        ...base,
+        checkpointEvery,
+        lock,
+        onProgress: options.onProgress,
+      });
+      await findDeletions({ ...base, notes, mode: options.fullListing ?? "auto" });
+      await attributeActors(base);
     } catch (error) {
       status = stopStatus(error, type.name, notes);
       if (status === "failed") break;
+    } finally {
+      result.fields = tally.summarise();
     }
   }
 
@@ -232,6 +277,66 @@ interface TypeContext {
   result: TypeResult;
   files: WrittenFile[];
   now: () => Date;
+  tally: FieldTally;
+}
+
+/** How many records are stored for a type right now. */
+async function countStored(store: Store, connector: string, type: string): Promise<number> {
+  let count = 0;
+  for await (const id of store.listRecordIds(connector, type)) {
+    if (id !== "") count += 1;
+  }
+  return count;
+}
+
+/**
+ * Attribute this run's changes to actors, from a sample of the records that
+ * changed.
+ *
+ * Only a sample, because vendors return change history one record at a time:
+ * attributing a 50,000-record run would cost 50,000 requests. The sample is
+ * enough to answer "did one actor do nearly all of this", and the result says
+ * plainly that it came from a sample.
+ */
+async function attributeActors(ctx: TypeContext): Promise<void> {
+  const { connector, type, result } = ctx;
+  if (!connector.info.capabilities.reportsActor || !connector.fetchChangeHistory) return;
+
+  // Updates only. A record stored for the first time is not a change somebody
+  // made; counting creations would make every first run look like one actor
+  // rewrote the entire portal.
+  const changed = result.changedIds;
+  if (changed.length === 0) return;
+
+  const sample = changed.slice(0, ACTOR_SAMPLE_SIZE);
+  result.actorsSampled = sample.length < changed.length;
+  result.actorSampleSize = sample.length;
+
+  const history = await connector.fetchChangeHistory(type.name, sample);
+  const counts = new Map<string, ActorCount>();
+
+  for (const entries of history.values()) {
+    // One entry per record, not per field: a person who edited six fields on
+    // one record made one change, or every multi-field edit would look like a
+    // spike.
+    const newest = entries[0];
+    if (newest === undefined) continue;
+
+    const key = newest.actor.id ?? newest.actor.label ?? newest.actor.type;
+    const existing = counts.get(key);
+    if (existing) {
+      existing.changes += 1;
+    } else {
+      counts.set(key, {
+        actor: key,
+        ...(newest.actor.label === undefined ? {} : { label: newest.actor.label }),
+        ...(newest.actor.source === undefined ? {} : { source: newest.actor.source }),
+        changes: 1,
+      });
+    }
+  }
+
+  result.actors = [...counts.values()].sort((a, b) => b.changes - a.changes);
 }
 
 async function readChanges(
@@ -303,12 +408,17 @@ async function writeRecord(ctx: TypeContext, record: FetchedRecord): Promise<voi
   if (current === undefined) {
     result.created += 1;
     result.createdIds.push(record.id);
-  } else {
-    // A record coming back after a tombstone counts as updated, not created:
-    // its history is unbroken and the earlier versions are still there.
-    result.updated += 1;
-    result.changedIds.push(record.id);
+    return;
   }
+
+  // A record coming back after a tombstone counts as updated, not created:
+  // its history is unbroken and the earlier versions are still there.
+  result.updated += 1;
+  result.changedIds.push(record.id);
+
+  // Which fields moved, so "4,200 deals changed" can become "`amount` was set
+  // to the same value on 4,200 deals". Only hashes of the new values are kept.
+  ctx.tally.add(diffFields(current.data, record.data, type.volatileFields));
 }
 
 /**
@@ -408,7 +518,12 @@ function counts(result: TypeResult): TypeCounts {
   };
 }
 
-/** The per-run change list, which the detectors and `show` read. */
+/**
+ * The per-run change list, which the detectors and `show` read.
+ *
+ * Record ids and field names, never field values. This file is not encrypted,
+ * and the records it describes are.
+ */
 function changesFile(connector: string, results: TypeResult[]): unknown {
   return {
     format: FORMAT_VERSION,
@@ -416,15 +531,40 @@ function changesFile(connector: string, results: TypeResult[]): unknown {
     types: results.map((r) => ({
       type: r.type,
       counts: counts(r),
+      totalBefore: r.totalBefore,
       created: r.createdIds,
       updated: r.changedIds,
       deleted: r.deletedIds,
       missing: r.missingIds,
+      fields: r.fields,
+      actors: r.actors,
+      actorsSampled: r.actorsSampled,
+      actorSampleSize: r.actorSampleSize,
     })),
   };
 }
 
-/** A tombstone whose deletion was only inferred can be withdrawn by a later run. */
-export function isConfirmedDeletion(kind: string | undefined): boolean {
-  return kind === "confirmed";
+/** A run in the shape the detectors read. */
+export function toRunSummary(result: RunResult): RunSummary {
+  return {
+    runId: result.runId,
+    connector: result.connector,
+    startedAt: result.startedAt,
+    finishedAt: result.finishedAt,
+    status: result.status,
+    types: result.types.map((t) => ({
+      type: t.type,
+      created: t.created,
+      updated: t.updated,
+      unchanged: t.unchanged,
+      missing: t.missing,
+      deleted: t.deleted,
+      totalBefore: t.totalBefore,
+      fields: t.fields,
+      actors: t.actors,
+      deletedIds: t.deletedIds,
+      missingIds: t.missingIds,
+      changedIds: t.changedIds,
+    })),
+  };
 }
