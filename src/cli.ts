@@ -21,6 +21,7 @@ import {
   type ConnectorConfig,
 } from "./config.js";
 import { HubSpotConnector } from "./connectors/hubspot.js";
+import { JiraConnector } from "./connectors/jira.js";
 import type { Connector } from "./connectors/types.js";
 import { WebhookChannel, type Channel } from "./core/alert.js";
 import type { AllowLists, Thresholds } from "./core/detect.js";
@@ -135,8 +136,14 @@ export function buildProgram(io: Io = stdio): Command {
     .description("Run a backup, look for mass changes, and write a report")
     .option("--full-listing", "list every record to find deletions the vendor does not report")
     .option("--no-detect", "store changes without running the detectors")
+    .option("--no-attachments", "store attachment metadata but not the files themselves")
     .option("--dry-run-alerts", "find and report, but send nothing")
-    .action(async (options: { fullListing?: boolean; detect?: boolean; dryRunAlerts?: boolean }) => {
+    .action(async (options: {
+      fullListing?: boolean;
+      detect?: boolean;
+      attachments?: boolean;
+      dryRunAlerts?: boolean;
+    }) => {
       const config = await load(program);
       const { store } = await openStore(config, { create: false });
       const log = createLogger({
@@ -153,6 +160,8 @@ export function buildProgram(io: Io = stdio): Command {
           store,
           connector: build(entry),
           fullListing: options.fullListing === true ? "always" : (config.fullListing ?? "auto"),
+          attachments: options.attachments === false ? "never" : (config.attachments ?? "auto"),
+          config: config.config ?? "auto",
           detect: options.detect !== false,
           channels: options.dryRunAlerts === true ? [] : channels(config),
           ...thresholdOptions(config),
@@ -391,6 +400,20 @@ function build(entry: ConnectorConfig): Connector {
         ...(entry.pageSize === undefined ? {} : { pageSize: entry.pageSize }),
         ...(entry.perSecond === undefined ? {} : { perSecond: entry.perSecond }),
         ...(entry.searchLagMs === undefined ? {} : { searchLagMs: entry.searchLagMs }),
+      });
+    case "jira":
+      return new JiraConnector({
+        site: entry.site,
+        email: entry.email,
+        token: entry.token,
+        ...(entry.baseUrl === undefined ? {} : { baseUrl: entry.baseUrl }),
+        ...(entry.projects === undefined ? {} : { projects: entry.projects }),
+        ...(entry.pageSize === undefined ? {} : { pageSize: entry.pageSize }),
+        ...(entry.perSecond === undefined ? {} : { perSecond: entry.perSecond }),
+        ...(entry.searchLagMs === undefined ? {} : { searchLagMs: entry.searchLagMs }),
+        ...(entry.changelogBatchSize === undefined
+          ? {}
+          : { changelogBatchSize: entry.changelogBatchSize }),
       });
   }
 }

@@ -12,6 +12,20 @@ v0.1.0; when it does, the change will be listed here.
 
 ### Added
 
+- **Jira Cloud connector.** Issues with every field the site defines, whole
+  comment and worklog threads (search truncates both), links and parents,
+  attachments, change history by actor, and configuration. Cursors are
+  formatted in the account's own timezone, because JQL datetimes carry none
+  and a UTC query against a site in another zone skips or re-reads hours of
+  changes. Jira Cloud cannot list deleted issues, so every Jira deletion is
+  recorded as "missing" and never as confirmed.
+- **Attachments.** Fetched only when a record's content hash says it changed,
+  stored by content hash so a file attached to many records costs one copy,
+  and never downloaded twice for the same vendor id. An attachment the vendor
+  will no longer serve leaves a note instead of failing the run.
+- **Configuration snapshots.** Written under `config/<connector>/<fetchedAt>/`
+  as the format already specified; nothing wrote them before. An identical
+  snapshot is not written again.
 - **Storage.** A content-addressed store of record versions on local disk, with
   atomic writes, a run lock that survives a crashed run, and a manifest chain
   that makes a deleted or edited run visible.

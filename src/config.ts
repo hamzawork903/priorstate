@@ -12,24 +12,46 @@ import { z } from "zod";
 
 const secret = z.string().min(1);
 
-export const connectorConfigSchema = z.object({
+/** What every connector takes, whatever the vendor. */
+const connectorBase = {
   /** How this connector is named in the store and in reports. */
   id: z.string().min(1).optional(),
-  kind: z.enum(["hubspot"]),
   /** `${ENV_NAME}`, resolved from the environment at load time. */
   token: secret,
-  types: z.array(z.string()).nonempty().optional(),
   /**
    * Override the vendor's API host. For a proxy, or for testing against a
    * local stand-in. Leave it out to use the vendor's own host.
    */
   baseUrl: z.string().url().optional(),
-  /** Types whose associations are followed. One request per record, so opt in. */
-  associationsFor: z.record(z.string(), z.array(z.string())).optional(),
   pageSize: z.number().int().positive().max(100).optional(),
   perSecond: z.number().positive().optional(),
   searchLagMs: z.number().int().nonnegative().optional(),
+};
+
+export const hubspotConnectorSchema = z.object({
+  ...connectorBase,
+  kind: z.literal("hubspot"),
+  types: z.array(z.string()).nonempty().optional(),
+  /** Types whose associations are followed. One request per record, so opt in. */
+  associationsFor: z.record(z.string(), z.array(z.string())).optional(),
 });
+
+export const jiraConnectorSchema = z.object({
+  ...connectorBase,
+  kind: z.literal("jira"),
+  /** The site, such as "https://example.atlassian.net". */
+  site: z.string().url(),
+  /** The Atlassian account the API token belongs to. Not a secret. */
+  email: z.string().min(1),
+  /** Project keys to back up. Left out, every project the account can read. */
+  projects: z.array(z.string()).nonempty().optional(),
+  changelogBatchSize: z.number().int().positive().max(1000).optional(),
+});
+
+export const connectorConfigSchema = z.discriminatedUnion("kind", [
+  hubspotConnectorSchema,
+  jiraConnectorSchema,
+]);
 export type ConnectorConfig = z.infer<typeof connectorConfigSchema>;
 
 export const s3StoreSchema = z.object({
@@ -88,6 +110,13 @@ export const configSchema = z.object({
     .optional(),
   /** "auto" runs a full listing only when the vendor cannot list deletions. */
   fullListing: z.enum(["auto", "always", "never"]).optional(),
+  /**
+   * "never" keeps attachment metadata and skips the bytes, for a store that
+   * would otherwise be mostly other people's files.
+   */
+  attachments: z.enum(["auto", "never"]).optional(),
+  /** "never" skips the vendor's configuration: pipelines, fields, statuses. */
+  config: z.enum(["auto", "never"]).optional(),
 });
 export type Config = z.infer<typeof configSchema>;
 
@@ -246,6 +275,12 @@ export const EXAMPLE_CONFIG = {
       kind: "hubspot",
       token: "${HUBSPOT_TOKEN}",
       types: ["contacts", "companies", "deals"],
+    },
+    {
+      kind: "jira",
+      site: "https://example.atlassian.net",
+      email: "you@example.com",
+      token: "${JIRA_API_TOKEN}",
     },
   ],
   alerts: { webhook: { url: "${ALERT_WEBHOOK_URL}" }, minSeverity: "warning" },

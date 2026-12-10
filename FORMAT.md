@@ -95,9 +95,15 @@ List the directory, take the newest file whose name is at or before T, decrypt i
 
 Attachments are stored once per content, at `blobs/sha256/<first two hex characters>/<full hash>`. Record versions refer to them by hash. Nothing else is stored about a blob; its name and size live in the record that refers to it.
 
+Each entry in a record version's `attachments` array carries `name`, `sha256`, `size`, an optional `contentType`, and an optional `ref`: the vendor's own identifier for the file. `ref` exists so a later run can tell it is the same file and skip the download. A name and a size cannot answer that, and re-fetching every attachment because one field of a record changed would make a backup cost more than the data it protects.
+
+A blob is written once and never rewritten, so a blob referenced by any version stays readable for as long as that version does.
+
 ## Configuration snapshots
 
-Pipelines, property definitions, issue types, statuses and similar are written in full each run that fetches them, under `config/<connector>/<fetchedAt>/<name>.json`. They are small and change rarely, so no diffing is applied.
+Pipelines, property definitions, issue types, statuses and similar are written in full under `config/<connector>/<fetchedAt>/<name>.json`. They are small and change rarely, so no diffing is applied. A `<name>` may contain slashes, such as `properties/deals`; each segment is encoded as a path segment.
+
+A run writes a snapshot only when its content differs from the last one written, which is recorded per object in the connector's state file. Backed up every fifteen minutes, an unchanged list would otherwise cost 96 identical copies a day.
 
 ## Run directory
 

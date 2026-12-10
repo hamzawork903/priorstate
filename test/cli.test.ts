@@ -125,6 +125,59 @@ describe("config loading", () => {
     expect(error).toBeInstanceOf(ConfigError);
     expect(String(error)).toContain("store.path");
   });
+
+  it("takes a Jira connector", () => {
+    const config = parseConfig(
+      {
+        store: { path: "./store" },
+        connectors: [
+          {
+            kind: "jira",
+            site: "https://example.atlassian.net",
+            email: "you@example.com",
+            token: "${JIRA_TOKEN}",
+            projects: ["ENG"],
+          },
+        ],
+      },
+      { env: { JIRA_TOKEN: "secret" } },
+    );
+
+    const entry = config.connectors[0];
+    expect(entry?.kind).toBe("jira");
+    expect(entry?.token).toBe("secret");
+  });
+
+  it("refuses an Atlassian API token written straight into the config", () => {
+    expect(() =>
+      parseConfig(
+        {
+          store: { path: "./s" },
+          connectors: [
+            {
+              kind: "jira",
+              site: "https://example.atlassian.net",
+              email: "you@example.com",
+              token: `ATATT${"x".repeat(20)}`,
+            },
+          ],
+        },
+        { env: {} },
+      ),
+    ).toThrow(/looks like an Atlassian API token/);
+  });
+
+  it("says a Jira connector needs a site", () => {
+    expect(() =>
+      parseConfig(
+        {
+          store: { path: "./s" },
+          connectors: [{ kind: "jira", email: "you@example.com", token: "${T}" }],
+        },
+        { env: { T: "x" } },
+      ),
+    ).toThrow(/site/);
+  });
 });
 
 describe("saas-backup init and check", () => {

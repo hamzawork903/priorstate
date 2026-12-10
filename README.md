@@ -1,6 +1,6 @@
 # saas-backup (working name)
 
-> **Status: in development, not released.** The HubSpot backup, the detectors and the command line all work and are covered by tests, including end-to-end tests against a fake HubSpot API. It has not yet been run against a real HubSpot portal, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
+> **Status: in development, not released.** The HubSpot and Jira Cloud backups, the detectors and the command line all work and are covered by tests, including end-to-end tests against fake HubSpot and Jira APIs. It has not yet been run against a real HubSpot portal or Jira site, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
 
 A self-hosted tool that backs up your HubSpot and Jira Cloud data to storage you own, keeps every version of every record, and alerts you when a run looks like a mass deletion or a bulk overwrite.
 
@@ -18,6 +18,8 @@ Deletions are visible. Bulk overwrites are silent: the records still exist, with
 ## What works today
 
 - Backs up HubSpot contacts, companies, deals and tickets, including the properties your portal defines rather than only HubSpot's defaults, plus pipeline and property configuration. Associations are opt-in per type.
+- Backs up Jira Cloud issues with every field the site defines, their whole comment and worklog threads, links and parents, attachments, and the configuration a restore would need. Jira Cloud cannot list deleted issues, so a deletion is always reported as "missing", never as confirmed — the README for the connector says why.
+- Stores attachments by content hash, so the same file attached to twenty issues costs one copy, and does not download a file it already has.
 - Stores every version as plain JSON in a [documented folder layout](FORMAT.md), on local disk or in an S3-compatible bucket, writing a new version only when a record's content actually changes.
 - Encrypts with the open [age](https://age-encryption.org) format. The backup machine holds only the public key, so it can write backups but not read old ones.
 - Detects mass deletion, bulk overwrite, unusual volume, actor spikes and its own failures; writes a report every run and sends a webhook alert, once per incident rather than once per run.
@@ -83,17 +85,35 @@ runs are incremental: they ask the vendor only for records changed since the
 last run, so their cost follows how much actually changed, not how large the
 portal is. Against a real API the vendor's rate limit will dominate both.
 
+To back up Jira Cloud, add a second connector. The token is an
+[Atlassian API token](https://id.atlassian.com/manage-profile/security/api-tokens);
+the email is the account it belongs to, and is not a secret.
+
+```json
+{
+  "kind": "jira",
+  "site": "https://example.atlassian.net",
+  "email": "you@example.com",
+  "token": "${JIRA_API_TOKEN}",
+  "projects": ["ENG"]
+}
+```
+
+Leave `projects` out to back up every project the account can read. The account
+needs Browse Projects on them, and nothing more; configuration it cannot read
+is skipped rather than failing the run.
+
 ## Still to come before v0.1
 
-- A Docker image, and a run against a real HubSpot portal.
-- Jira Cloud support is planned for v0.2.
+- A run against a real HubSpot portal and a real Jira site.
 
 ## What it does not do
 
 - **No restore.** `saas-backup restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then the tool keeps the evidence and the old values; putting them back is manual.
-- **Not yet run against a real HubSpot portal.** Everything is tested against a fake HubSpot API built from the published documentation. That catches a great deal, and it does not catch what the documentation gets wrong.
+- **Not yet run against a real HubSpot portal or Jira site.** Everything is tested against fake APIs built from the published documentation. That catches a great deal, and it does not catch what the documentation gets wrong. Two Jira behaviours the documentation does not settle — whether `changelog/bulkfetch` exists on every site, and how the enhanced search endpoint signals its last page — are coded defensively rather than assumed.
+- **Jira deletions can only ever be "missing".** Jira Cloud has no issue-level trash and no endpoint that lists deleted issues, and it answers `404` both for an issue that is gone and for one your account cannot see. So the tool reports issues that stopped appearing, and does not claim to know why.
 - **Not real time.** It runs on a schedule. An alert arrives after the next run, not the moment damage happens.
-- **Not everything in each app.** v0.1 covers HubSpot's core CRM objects only. Marketing emails, workflows, dashboards and engagements are not backed up.
+- **Not everything in each app.** HubSpot's core CRM objects and Jira issues. HubSpot marketing emails, workflows, dashboards and engagements are not backed up, and neither are Jira boards, sprints, filters, dashboards or anything from Jira Service Management.
 - **Not a hosted service.** You run it yourself. There is no account, no cloud backend and no telemetry.
 - **Not a compliance product.**
 
