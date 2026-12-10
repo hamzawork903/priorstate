@@ -80,6 +80,37 @@ that would make the lock appear to work while two runs wrote at once.
 This has not yet been run against a real bucket of any kind. See
 [SECURITY.md](SECURITY.md).
 
+## Running it on a schedule
+
+`backup` exits `0` clean, `1` failed, `2` finished with findings, so a
+scheduler can tell the three apart. A cron line:
+
+```cron
+0 2 * * * cd /opt/saas-backup && node dist/main.js backup --log-json >>/var/log/saas-backup.log 2>&1
+```
+
+Or in Docker, with the store and config mounted in:
+
+```bash
+docker run --rm \
+  -v /srv/backups/crm:/store \
+  -v /etc/saas-backup.json:/app/saas-backup.json:ro \
+  -e HUBSPOT_TOKEN -e JIRA_API_TOKEN -e ALERT_WEBHOOK_URL \
+  saas-backup backup --log-json
+```
+
+Two runs cannot write to one store at once: the first takes a lock, and the
+second says so and exits rather than interleaving. On `SIGTERM` a run finishes
+the page it is on, saves its cursor and releases the lock, so a container
+stopped mid-run loses nothing and the next run resumes where it left off. A
+second `SIGTERM` exits immediately.
+
+Add `prune` on a slower schedule once the store has history worth trimming:
+
+```cron
+0 4 * * 0 cd /opt/saas-backup && node dist/main.js prune --keep-days 90 --yes
+```
+
 ## Speed
 
 Measured against the fake HubSpot on a laptop, writing to local disk

@@ -391,3 +391,47 @@ describe("runBackup, the change list", () => {
     expect(first.runId).not.toBe(second.runId);
   });
 });
+
+describe("stopping on request", () => {
+  it("stops at a clean point, keeps what it read, and resumes next run", async () => {
+    const fake = new FakeHubSpot();
+    fake.properties.deals = [{ name: "dealname" }];
+    await fake.start();
+    try {
+      fake.seedMany("deals", 25, (i) => ({ dealname: `Deal ${String(i)}` }));
+
+      const connector = new HubSpotConnector({
+        token: "pat-test-token",
+        baseUrl: fake.url,
+        types: ["deals"],
+        searchLagMs: 0,
+        pageSize: 5,
+      });
+
+      // Ask to stop once the first page is written.
+      let pages = 0;
+      const first = await runBackup({
+        store,
+        connector,
+        now,
+        shouldStop: () => ++pages >= 1,
+      });
+
+      // "incomplete", not "failed": the records read are stored and the
+      // cursor covers exactly them.
+      expect(first.status).toBe("incomplete");
+      expect(first.notes.join(" ")).toContain("asked to stop");
+      const stored = first.types[0]?.created ?? 0;
+      expect(stored).toBeGreaterThan(0);
+      expect(stored).toBeLessThan(25);
+
+      tick(1500);
+      const second = await runBackup({ store, connector, now });
+
+      expect(second.status).toBe("complete");
+      expect((second.types[0]?.created ?? 0) + stored).toBe(25);
+    } finally {
+      await fake.stop();
+    }
+  }, 30_000);
+});

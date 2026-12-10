@@ -60,6 +60,12 @@ export interface RunOptions {
    * issue types, statuses. "never" skips it.
    */
   config?: "auto" | "never";
+  /**
+   * Asked between pages. Returning true stops the run at a clean point: a
+   * container killed mid-run should release its lock and record what it
+   * stored, not leave the store locked and the cursors ahead of the data.
+   */
+  shouldStop?: () => boolean;
   /** Save cursors every this many records. A crash loses at most this much work. */
   checkpointEvery?: number;
   /** Progress, for the CLI. Called often; it must not throw. */
@@ -210,6 +216,7 @@ async function runInsideLock(
       tally,
       notes,
       attachments: options.attachments ?? "auto",
+      shouldStop: options.shouldStop,
     };
 
     try {
@@ -299,6 +306,10 @@ function stopStatus(error: unknown, type: string, notes: string[]): RunStatus {
     notes.push(`stopped reading ${type}: the vendor's rate limit was not clearing`);
     return "incomplete";
   }
+  if (error instanceof StopRequestedError) {
+    notes.push(`stopped reading ${type}: this run was asked to stop`);
+    return "incomplete";
+  }
   if (error instanceof LockLostError) {
     notes.push(`stopped reading ${type}: another run took this store's lock`);
     return "failed";
@@ -318,6 +329,7 @@ interface TypeContext {
   tally: FieldTally;
   notes: string[];
   attachments: "auto" | "never";
+  shouldStop?: (() => boolean) | undefined;
 }
 
 /**
@@ -445,6 +457,23 @@ async function readChanges(
     }
 
     ctx.onProgress?.({ type: type.name, read, written: files.length });
+
+    // Checked here and nowhere else: the page's records are written and its
+    // cursor is saved, so stopping now loses nothing and the next run picks
+    // up exactly where this one left off.
+    if (ctx.shouldStop?.() === true) throw new StopRequestedError();
+  }
+}
+
+/**
+ * The host asked the run to stop — a SIGTERM from a container runtime or a
+ * scheduler. Not a failure: the run stops at a clean point, records what it
+ * stored, and reports "incomplete".
+ */
+export class StopRequestedError extends Error {
+  constructor() {
+    super("the run was asked to stop");
+    this.name = "StopRequestedError";
   }
 }
 

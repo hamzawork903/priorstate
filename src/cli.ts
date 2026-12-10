@@ -56,7 +56,7 @@ export function buildProgram(io: Io = stdio): Command {
 
   program
     .name("saas-backup")
-    .description("Back up HubSpot to storage you own, and notice mass changes.")
+    .description("Back up HubSpot and Jira Cloud to storage you own, and notice mass changes.")
     .option("-c, --config <path>", "path to the config file", "saas-backup.json")
     .option("--allow-literal-secrets", "permit credentials written into the config file", false)
     .option("--log-json", "write structured logs to stderr, for unattended runs", false)
@@ -154,7 +154,13 @@ export function buildProgram(io: Io = stdio): Command {
 
       let worstExit = EXIT_OK;
 
+      // A container runtime or a scheduler sends SIGTERM and then waits. The
+      // run stops at a clean point and the lock is released, rather than the
+      // process dying mid-write and leaving the store locked for an hour.
+      const stop = stopOnSignal(io);
+      try {
       for (const entry of config.connectors) {
+        if (stop.requested()) break;
         const name = connectorId(entry);
         log.info({ connector: name, store: store.backend.description }, "run starting");
 
@@ -173,6 +179,7 @@ export function buildProgram(io: Io = stdio): Command {
           ...(config.alerts?.suppressionHours === undefined
             ? {}
             : { suppressionMs: config.alerts.suppressionHours * 60 * 60 * 1000 }),
+          shouldStop: stop.requested,
           onProgress: () => undefined,
         });
 
@@ -212,6 +219,9 @@ export function buildProgram(io: Io = stdio): Command {
         }
 
         io.out(`  report: ${store.backend.description}/runs/${result.run.runId}/report.md`);
+      }
+      } finally {
+        stop.dispose();
       }
 
       process.exitCode = worstExit;
@@ -480,6 +490,39 @@ export function buildProgram(io: Io = stdio): Command {
 }
 
 // ---- helpers ------------------------------------------------------------
+
+/**
+ * Turn SIGTERM and SIGINT into a request to stop, not a death.
+ *
+ * Node's default is to exit immediately, which would skip releasing the run
+ * lock and leave the next scheduled run waiting for it to go stale. A second
+ * signal does exit immediately: someone pressing Ctrl-C twice means it.
+ */
+function stopOnSignal(io: Io): { requested: () => boolean; dispose: () => void } {
+  let asked = false;
+  const signals = ["SIGTERM", "SIGINT"] as const;
+  const handlers = signals.map((signal) => {
+    const handler = (): void => {
+      if (asked) {
+        io.err(`${signal} again: stopping now, without releasing the lock.`);
+        process.exit(EXIT_FAILED);
+      }
+      asked = true;
+      io.err(`${signal}: finishing the current page, then stopping. Nothing read so far is lost.`);
+    };
+    process.on(signal, handler);
+    return { signal, handler };
+  });
+
+  return {
+    requested: () => asked,
+    // Removed when the command ends. A process that runs the command more
+    // than once, as the tests do, would otherwise pile up handlers.
+    dispose: () => {
+      for (const { signal, handler } of handlers) process.off(signal, handler);
+    },
+  };
+}
 
 /** A timestamp from the command line. Refused rather than guessed at. */
 function parseWhen(value: string, flag: string): Date {
