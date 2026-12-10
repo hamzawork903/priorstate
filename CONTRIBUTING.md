@@ -1,0 +1,79 @@
+# Contributing
+
+Thanks for looking. This is a small project, so the most useful contributions
+are small and specific.
+
+## Before you start
+
+For anything beyond a bug fix, please open an issue first. The project has
+deliberate limits — see "What it does not do" in the [README](README.md) and
+the non-goals in [DESIGN.md](DESIGN.md) — and it is better to find out before
+you write the code that something is out of scope.
+
+## Running it
+
+```bash
+npm install
+npm run check      # type check, lint, tests
+npm test
+```
+
+Node 24 or later. No other tooling is needed; every test runs against fake
+vendor APIs served on a loopback port, so nothing contacts a real service.
+
+## Rules that are not negotiable
+
+These exist because of what the tool is trusted with. A change that breaks one
+of them will be asked to change, however good the rest of it is.
+
+1. **No real data, ever.** No real API tokens, no real record exports, no real
+   customer names, emails, deal values or ticket contents — not in tests, not
+   in fixtures, not in an issue, not in a screenshot. Every fixture is made up.
+2. **No credential in output.** Tokens, webhook URLs and keys must not appear
+   in an error message, a log line, a report, an alert or a stored file. There
+   are tests for this; keep them passing and add one if you add an output path.
+3. **No record values in run reports or alerts.** Those are stored unencrypted
+   beside encrypted records and sent outside the user's infrastructure. Counts,
+   field names and record ids only.
+4. **Never advance a cursor before the records it covers are written.** Doing
+   so loses records permanently, with no error and no way to notice.
+5. **Licences.** Dependencies must be MIT, Apache-2.0 or BSD. Do not copy code
+   from a GPL or AGPL project; reading one for ideas is fine.
+
+## Tests
+
+Every behaviour change needs a test. Two things are worth more here than
+breadth of coverage:
+
+- **Test what must not happen.** A detector that fires on a planned import is
+  worse than one that misses an incident, because people mute the first. Most
+  of the detector tests are cases where nothing should fire; please add to
+  them.
+- **Test against the fakes, not against mocks of our own code.** `test/fakes/`
+  holds a fake HubSpot and a fake S3, both real HTTP servers. They model the
+  awkward behaviour — paging caps, index lag, conditional writes — because that
+  is where the bugs are.
+
+## Adding a connector
+
+Implement `Connector` in [src/connectors/types.ts](src/connectors/types.ts) and
+write a fake vendor server alongside it. Be honest in the `Capabilities`
+record: if the vendor cannot report deletions or actors, say so and let the
+core adapt, rather than guessing and presenting the guess as fact.
+
+Document, in the connector's own file, what the vendor's API cannot do. Future
+readers need that more than they need a description of what the code does.
+
+## Style
+
+TypeScript, strict, ESM. `npm run check` must pass.
+
+Comments should say why, not what. If a line looks odd, the comment explains
+what goes wrong without it.
+
+Commit messages: a short subject line, then prose explaining why the change is
+right. Not a list of files.
+
+## Licence
+
+Contributions are accepted under the [MIT licence](LICENSE).

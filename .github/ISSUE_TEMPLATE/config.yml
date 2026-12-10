@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/hamzawork903/saas-backup/security/advisories/new
+    about: Report privately. Please do not open a public issue for a security problem.
+  - name: What this project does not do
+    url: https://github.com/hamzawork903/saas-backup#what-it-does-not-do
+    about: Check the stated limits before asking for a feature. Several are deliberate.

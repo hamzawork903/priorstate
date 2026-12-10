@@ -1,0 +1,63 @@
+name: Bug report
+description: Something does not work as described
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Please do not paste real data.** No API tokens, no record exports, no
+        customer names, emails or deal values. Redact them or make up a
+        stand-in. If this is a security problem, use
+        [private vulnerability reporting](../security/advisories/new) instead.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what happened, and what you expected instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The commands you ran, and the config with every secret removed.
+      render: shell
+
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The command's output, or the relevant part of a run report. Check it for credentials before pasting.
+      render: shell
+
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Node version and operating system
+
+  - type: dropdown
+    id: store
+    attributes:
+      label: Where is the store
+      options:
+        - Local directory
+        - AWS S3
+        - Another S3-compatible bucket
+        - Not relevant
+
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: Before submitting
+      options:
+        - label: I have removed every credential and every piece of real data from this report.
+          required: true

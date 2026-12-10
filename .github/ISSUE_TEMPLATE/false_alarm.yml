@@ -1,0 +1,63 @@
+name: A detector fired when it should not have
+description: An alert that was not worth sending, or one that was missed
+labels: [detector]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        These reports are the most useful kind this project gets. A detector
+        that cries wolf gets muted, and a muted detector catches nothing.
+
+        **Please do not paste real data.** Counts, field names and detector
+        output are fine. Record contents are not.
+
+  - type: dropdown
+    id: direction
+    attributes:
+      label: Which way did it go wrong
+      options:
+        - It fired and should not have
+        - It did not fire and should have
+    validations:
+      required: true
+
+  - type: dropdown
+    id: detector
+    attributes:
+      label: Detector
+      options:
+        - mass-deletion
+        - bulk-overwrite
+        - unusual-volume
+        - actor-spike
+        - run-health
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: finding
+    attributes:
+      label: The finding
+      description: The summary line and the evidence from the report. No field values.
+      render: text
+    validations:
+      required: true
+
+  - type: textarea
+    id: actually
+    attributes:
+      label: What was actually happening
+      description: >
+        What caused the change the tool saw. A scheduled import, a team
+        working through a backlog, a migration, a real incident.
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What should it have done
+      description: >
+        If a threshold or an allow list would have fixed it, say which. That
+        tells us whether this is a default worth changing for everyone.

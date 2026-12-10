@@ -1,0 +1,26 @@
+# Anything that could carry a secret or bloat the image.
+.env
+.env.*
+*.pem
+*.key
+age.key
+
+node_modules/
+dist/
+coverage/
+
+.git/
+.github/
+.vscode/
+.idea/
+.claude/
+
+store/
+tmp/
+*.log
+
+test/
+CLAUDE.md
+DESIGN.md
+PLAN.md
+PRIOR-ART.md
