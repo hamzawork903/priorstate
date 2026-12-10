@@ -71,7 +71,7 @@ Path: `records/<connector>/<type>/<id>/<fetchedAt>.json`
   "contentHash": "sha256:5f2c…",
   "previousVersion": "2026-12-02T06-00-09Z.json",
   "deleted": false,
-  "changedBy": { "type": "integration", "id": "4410921", "label": "Acme Sync" },
+  "changedBy": { "type": "integration", "id": "4410921", "label": "Acme Sync", "source": "API" },
   "data": { "...": "the vendor's response for this record, unmodified" },
   "related": [ { "type": "contact", "id": "501", "association": "deal_to_contact" } ],
   "attachments": [ { "name": "quote.pdf", "sha256": "sha256:9ab1…", "size": 48213 } ]
@@ -85,7 +85,7 @@ Field notes:
 - **A new version file is written only when `contentHash` differs** from the current stored version.
 - **`previousVersion`** is the file name of the version before this one, or `null` for the first. It makes the chain walkable without an index.
 - **`deleted`** marks a tombstone: a version written when the record was found to be gone. Its `data` is `null`, and `deletedKind` is `"confirmed"` (the vendor reports it as deleted or archived) or `"missing"` (it stopped appearing in listings, which may also mean moved or hidden by permissions).
-- **`changedBy`** is present only when the vendor reports an actor.
+- **`changedBy`** is present only when the vendor reports an actor. `type` is one of a small set the connector maps to (`user`, `contact`, `import`, `integration`, `automation`, `unknown`); `source` is the vendor's own word for it, kept unmapped. The mapping is ours, not the vendor's, so the raw value is preserved and a source a vendor adds later is never silently relabelled.
 
 ### Reading a record as it was at time T
 

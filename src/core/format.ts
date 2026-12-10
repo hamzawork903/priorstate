@@ -24,6 +24,12 @@ export const actorSchema = z.object({
   type: z.string(),
   id: z.string().optional(),
   label: z.string().optional(),
+  /**
+   * The vendor's own word for the source, kept unmapped. "one actor changed
+   * 40,000 records" reads very differently for CRM_UI than for IMPORT, and
+   * the mapping above is ours, not the vendor's.
+   */
+  source: z.string().optional(),
 });
 export type Actor = z.infer<typeof actorSchema>;
 
