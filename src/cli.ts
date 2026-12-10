@@ -24,6 +24,7 @@ import { HubSpotConnector } from "./connectors/hubspot.js";
 import type { Connector } from "./connectors/types.js";
 import { WebhookChannel, type Channel } from "./core/alert.js";
 import type { AllowLists, Thresholds } from "./core/detect.js";
+import { createLogger } from "./log.js";
 import { runJob } from "./core/job.js";
 import { verifyStore } from "./core/verify.js";
 import { AgeCipher, generateKeyPair, PlaintextCipher, type Cipher } from "./store/cipher.js";
@@ -55,6 +56,7 @@ export function buildProgram(io: Io = stdio): Command {
     .description("Back up HubSpot to storage you own, and notice mass changes.")
     .option("-c, --config <path>", "path to the config file", "saas-backup.json")
     .option("--allow-literal-secrets", "permit credentials written into the config file", false)
+    .option("--log-json", "write structured logs to stderr, for unattended runs", false)
     .exitOverride();
 
   program
@@ -137,10 +139,16 @@ export function buildProgram(io: Io = stdio): Command {
     .action(async (options: { fullListing?: boolean; detect?: boolean; dryRunAlerts?: boolean }) => {
       const config = await load(program);
       const { store } = await openStore(config, { create: false });
+      const log = createLogger({
+        enabled: program.opts<{ logJson: boolean }>().logJson,
+      });
 
       let worstExit = EXIT_OK;
 
       for (const entry of config.connectors) {
+        const name = connectorId(entry);
+        log.info({ connector: name, store: store.backend.description }, "run starting");
+
         const result = await runJob({
           store,
           connector: build(entry),
@@ -160,15 +168,36 @@ export function buildProgram(io: Io = stdio): Command {
         io.out(summarise(result.run.runId, result.run.status, result.run.types));
         for (const note of result.run.notes) io.out(`  note: ${note}`);
 
+        log.info(
+          {
+            connector: name,
+            runId: result.run.runId,
+            status: result.run.status,
+            durationMs: result.run.finishedAt.getTime() - result.run.startedAt.getTime(),
+            counts: result.run.manifest.counts,
+            notes: result.run.notes,
+            findings: result.findings.length,
+          },
+          "run finished",
+        );
+
         for (const finding of result.findings) {
           io.out(`  [${finding.severity}] ${finding.detector}: ${finding.summary}`);
+          // The finding's own fields are counts, ids and field names, never
+          // values, so the whole thing is safe to log.
+          log.warn({ runId: result.run.runId, ...finding }, "finding");
         }
 
         if (result.findings.length > 0) worstExit = Math.max(worstExit, EXIT_FINDINGS);
         if (result.run.status === "failed") worstExit = EXIT_FAILED;
 
         for (const delivery of result.deliveries) {
-          if (!delivery.ok) io.err(`  alert via ${delivery.channel} failed: ${delivery.error ?? ""}`);
+          if (delivery.ok) {
+            log.info({ channel: delivery.channel }, "alert delivered");
+          } else {
+            io.err(`  alert via ${delivery.channel} failed: ${delivery.error ?? ""}`);
+            log.error({ channel: delivery.channel, error: delivery.error }, "alert failed");
+          }
         }
 
         io.out(`  report: ${store.backend.description}/runs/${result.run.runId}/report.md`);
