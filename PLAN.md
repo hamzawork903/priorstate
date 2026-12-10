@@ -111,7 +111,15 @@ would have reported any record with an unusual id as deleted on every run.
 
 ### Stage 3: v0.3 quieter alerts (weeks 12 to 14, about 24 hours)
 
-Baselines by weekday, actor spike, allow lists, run health, email, retention and `prune`. **v0.3.0.**
+| Work | State |
+|---|---|
+| Baselines by weekday | Done, with a floor on the volume detector: five times a quiet day is still a quiet day |
+| Actor spike, allow lists, run health | Already done in Stage 1 |
+| Retention and `prune` | Done, with a chained prune record so `verify` still passes on a tidied store |
+| Graceful stop on `SIGTERM` | Done. Not planned; the Dockerfile claimed it and it was not true |
+| Email alerts | **Dropped for now.** A webhook already reaches Slack, Teams, a relay or a script that sends mail, so an SMTP dependency buys a second delivery path and a second thing to get wrong. Revisit if someone asks for it with a case a webhook cannot cover |
+
+**v0.3.0** is reached once a release has run against real accounts.
 
 ### Stage 4: v0.4 HubSpot revert (weeks 15 to 19, about 40 hours)
 
@@ -155,9 +163,11 @@ the reason, so a later change is a deliberate reversal rather than a drift.
    open-source backup, and its recycle bin does not undo bulk overwrites, which
    is the case the alerts exist for. Jira already has small open-source backup
    tools, so going there first would be the less useful half of the work.
-3. **Email library.** Webhook-only alerts in v0.1. No email dependency is added
-   and the MIT-0 question does not need answering yet. Email moves to v0.3,
-   where it is weighed against simply posting to a webhook relay.
+3. **Email library.** Webhook-only alerts, and now beyond v0.1 as well. A
+   webhook already reaches Slack, Teams, a relay or a script that sends mail,
+   so adding SMTP buys a second delivery path and a second thing to get wrong.
+   The MIT-0 question never needed answering. Revisit if someone asks with a
+   case a webhook cannot cover.
 4. **Live tests in CI.** Manual. Storing a vendor token as a GitHub secret puts
    a live credential in the blast radius of every workflow change in a repo
    that is about to go public. The live run is a release step a human does,

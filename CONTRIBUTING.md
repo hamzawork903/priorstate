@@ -10,6 +10,11 @@ deliberate limits — see "What it does not do" in the [README](README.md) and
 the non-goals in [DESIGN.md](DESIGN.md) — and it is better to find out before
 you write the code that something is out of scope.
 
+Adding a connector for another application is the most useful thing anyone
+could contribute, and [CONNECTORS.md](CONNECTORS.md) is the guide to doing it:
+the contract, the six questions to answer from the vendor's documentation
+before writing code, and why the fake vendor comes first.
+
 ## Running it
 
 ```bash
