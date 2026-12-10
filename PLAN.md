@@ -17,6 +17,27 @@ be claimed without.
 | Going public | Not started. gitleaks runs on every commit and over history in CI; `CONTRIBUTING.md`, `SECURITY.md` and issue templates are written |
 | Stage 2: v0.2 Jira | **Code done, live test outstanding.** Jira connector with a fake Jira site, attachments, configuration snapshots, `diff` and `export`, 428 tests |
 
+### Open problem: GitHub Actions never starts
+
+Pushed to GitHub on 10 December 2026. Every push since ends in
+`startup_failure`, before any job exists, with an empty workflow name and
+`path=BuildFailed`. What has been ruled out:
+
+- **Not the YAML.** `ci.yml` parses, and a four-line `Ping` workflow doing
+  nothing but `echo ok` failed in exactly the same way.
+- **Not `ci.yml` at all.** With `ci.yml` deleted and only the trivial workflow
+  present, the push still failed.
+- **Not the action versions.** `actions/checkout@v5`, `actions/setup-node@v5`
+  and `gitleaks/gitleaks-action@v2` all exist.
+- **Not the repository.** Actions are enabled, `allowed_actions: all`, both
+  workflow files registered `active`, repo not archived or disabled.
+
+That leaves something at the account level — most likely Actions billing or a
+spending limit on a private repository. Confirming it needs the `user` scope
+on the GitHub token, which this machine's token does not have. **Nothing in
+this repo has ever been checked by CI.** Every test result quoted anywhere was
+produced locally.
+
 Three things are not done and cannot be done here:
 
 - **A run against a real Jira site.** Needs an Atlassian account and an API

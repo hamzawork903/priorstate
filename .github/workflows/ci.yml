@@ -33,8 +33,9 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Not `secrets`: a job id may not reuse a reserved context name, and the
-  # workflow fails to compile at all if it does, with no job to point at.
+  # Named `secret-scan` rather than `secrets` to keep the job id clear of the
+  # reserved context name. This was first changed on the guess that it caused
+  # the startup failures below; it did not. Kept because the name is better.
   secret-scan:
     runs-on: ubuntu-latest
     steps:
