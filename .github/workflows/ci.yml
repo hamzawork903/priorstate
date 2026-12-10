@@ -33,7 +33,9 @@ jobs:
       - name: Build
         run: npm run build
 
-  secrets:
+  # Not `secrets`: a job id may not reuse a reserved context name, and the
+  # workflow fails to compile at all if it does, with no job to point at.
+  secret-scan:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
