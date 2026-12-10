@@ -27,7 +27,9 @@ import type { AllowLists, Thresholds } from "./core/detect.js";
 import { runJob } from "./core/job.js";
 import { verifyStore } from "./core/verify.js";
 import { AgeCipher, generateKeyPair, PlaintextCipher, type Cipher } from "./store/cipher.js";
+import type { Backend } from "./store/backend.js";
 import { openLocalBackend } from "./store/local.js";
+import { S3Backend } from "./store/s3.js";
 import { Store } from "./store/store.js";
 
 /** 0 clean, 1 failed, 2 finished with findings. */
@@ -287,7 +289,7 @@ async function load(program: Command): Promise<Config> {
 }
 
 async function openStore(config: Config, options: { create: boolean }): Promise<{ store: Store }> {
-  const backend = await openLocalBackend(config.store.path);
+  const backend = await openBackend(config);
   const cipher = await buildCipher(config);
 
   if (options.create) {
@@ -299,6 +301,31 @@ async function openStore(config: Config, options: { create: boolean }): Promise<
     };
   }
   return { store: await Store.open(backend, cipher) };
+}
+
+async function openBackend(config: Config): Promise<Backend> {
+  if (config.store.path !== undefined) return await openLocalBackend(config.store.path);
+
+  const s3 = config.store.s3;
+  if (s3 === undefined) throw new ConfigError("set exactly one of store.path or store.s3");
+
+  const backend = new S3Backend({
+    bucket: s3.bucket,
+    region: s3.region,
+    credentials: {
+      accessKeyId: s3.accessKeyId,
+      secretAccessKey: s3.secretAccessKey,
+      ...(s3.sessionToken === undefined ? {} : { sessionToken: s3.sessionToken }),
+    },
+    ...(s3.endpoint === undefined ? {} : { endpoint: s3.endpoint }),
+    ...(s3.prefix === undefined ? {} : { prefix: s3.prefix }),
+    ...(s3.forcePathStyle === undefined ? {} : { forcePathStyle: s3.forcePathStyle }),
+  });
+
+  // Checked once, up front. Finding out mid-incident that the lock never
+  // worked is exactly the failure this is here to prevent.
+  await backend.checkCapabilities();
+  return backend;
 }
 
 async function buildCipher(config: Config): Promise<Cipher> {

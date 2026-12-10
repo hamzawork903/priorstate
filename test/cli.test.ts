@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { FakeHubSpot } from "./fakes/hubspot.js";
+import { FakeS3 } from "./fakes/s3.js";
 import { EXIT_FAILED, EXIT_FINDINGS, EXIT_OK, main, type Io } from "../src/cli.js";
 import { ConfigError, parseConfig } from "../src/config.js";
 
@@ -299,6 +300,63 @@ describe("saas-backup backup", () => {
       const damaged = capture();
       expect(await run(["--config", config, "verify"], damaged)).toBe(EXIT_FAILED);
       expect(damaged.stderr).toContain("wrong-hash");
+    },
+    SLOW,
+  );
+
+  it(
+    "runs the whole thing against an S3 bucket",
+    async () => {
+      const s3 = new FakeS3();
+      await s3.start();
+      try {
+        const config = join(dir, "s3.json");
+        await writeFile(
+          config,
+          JSON.stringify({
+            store: {
+              s3: {
+                bucket: "backups",
+                region: s3.region,
+                endpoint: s3.url,
+                prefix: "hubspot-prod",
+                accessKeyId: "${TEST_S3_KEY}",
+                secretAccessKey: "${TEST_S3_SECRET}",
+              },
+            },
+            connectors: [
+              {
+                kind: "hubspot",
+                token: "${TEST_HUBSPOT_TOKEN}",
+                types: ["deals"],
+                baseUrl: fake.url,
+              },
+            ],
+          }),
+        );
+        process.env.TEST_S3_KEY = s3.accessKeyId;
+        process.env.TEST_S3_SECRET = s3.secretAccessKey;
+        process.env.TEST_HUBSPOT_TOKEN = "pat-test-token";
+
+        const io = capture();
+        expect(await run(["--config", config, "init"], io)).toBe(EXIT_OK);
+
+        fake.seedMany("deals", 4, (i) => ({ dealname: `Deal ${String(i + 1)}` }));
+        expect(await run(["--config", config, "backup"], io)).toBe(EXIT_OK);
+
+        const verified = capture();
+        expect(await run(["--config", config, "verify"], verified)).toBe(EXIT_OK);
+        expect(verified.stdout).toContain("No problems found");
+
+        // Everything landed under the configured prefix, and nowhere else.
+        const keys = [...s3.objects.keys()];
+        expect(keys.length).toBeGreaterThan(4);
+        expect(keys.every((k) => k.startsWith("hubspot-prod/"))).toBe(true);
+        expect(s3.badSignatures).toBe(0);
+        expect(s3.unsignedRequests).toBe(0);
+      } finally {
+        await s3.stop();
+      }
     },
     SLOW,
   );

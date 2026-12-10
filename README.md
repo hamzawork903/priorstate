@@ -18,7 +18,7 @@ Deletions are visible. Bulk overwrites are silent: the records still exist, with
 ## What works today
 
 - Backs up HubSpot contacts, companies, deals and tickets, including the properties your portal defines rather than only HubSpot's defaults, plus pipeline and property configuration. Associations are opt-in per type.
-- Stores every version as plain JSON in a [documented folder layout](FORMAT.md) on local disk, writing a new version only when a record's content actually changes.
+- Stores every version as plain JSON in a [documented folder layout](FORMAT.md), on local disk or in any S3-compatible bucket (AWS, MinIO, Garage, Wasabi, R2), writing a new version only when a record's content actually changes.
 - Encrypts with the open [age](https://age-encryption.org) format. The backup machine holds only the public key, so it can write backups but not read old ones.
 - Detects mass deletion, bulk overwrite, unusual volume, actor spikes and its own failures; writes a report every run and sends a webhook alert, once per incident rather than once per run.
 - Shows any record as it was at a point in time, and verifies that stored files match what each run recorded and that the run chain is unbroken, without needing the private key.
@@ -41,9 +41,28 @@ Exit codes: `0` clean, `1` failed, `2` finished with findings.
 To encrypt, run `node dist/main.js keygen --out age.key`, put the printed
 recipient in the config, and keep `age.key` off the backup host.
 
+To keep the backup somewhere other than the machine HubSpot's token lives on,
+replace `store.path` with `store.s3`:
+
+```json
+"store": {
+  "s3": {
+    "bucket": "crm-backups",
+    "region": "eu-west-2",
+    "prefix": "hubspot-prod",
+    "accessKeyId": "${AWS_ACCESS_KEY_ID}",
+    "secretAccessKey": "${AWS_SECRET_ACCESS_KEY}"
+  }
+}
+```
+
+The bucket must support conditional writes (`If-None-Match`), because that is
+how the run lock works. This is checked when the store is opened, not during an
+incident.
+
 ## Still to come before v0.1
 
-- S3-compatible storage, a Docker image, and a run against a real portal.
+- A Docker image, and a run against a real HubSpot portal.
 - Jira Cloud support is planned for v0.2.
 
 ## What it does not do

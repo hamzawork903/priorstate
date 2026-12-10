@@ -32,11 +32,32 @@ export const connectorConfigSchema = z.object({
 });
 export type ConnectorConfig = z.infer<typeof connectorConfigSchema>;
 
+export const s3StoreSchema = z.object({
+  bucket: z.string().min(1),
+  region: z.string().min(1),
+  /** One bucket can hold several stores, each under its own prefix. */
+  prefix: z.string().optional(),
+  /** For a non-AWS endpoint such as MinIO, Garage, Wasabi or R2. */
+  endpoint: z.string().url().optional(),
+  /** Most non-AWS endpoints need path-style addressing. */
+  forcePathStyle: z.boolean().optional(),
+  accessKeyId: secret,
+  secretAccessKey: secret,
+  sessionToken: secret.optional(),
+});
+export type S3StoreConfig = z.infer<typeof s3StoreSchema>;
+
 export const configSchema = z.object({
-  store: z.object({
-    /** A local directory. Other backends come later. */
-    path: z.string().min(1),
-  }),
+  store: z
+    .object({
+      /** A local directory. */
+      path: z.string().min(1).optional(),
+      /** An S3-compatible bucket. */
+      s3: s3StoreSchema.optional(),
+    })
+    .refine((value) => (value.path === undefined) !== (value.s3 === undefined), {
+      message: "set exactly one of store.path or store.s3",
+    }),
   encryption: z
     .object({
       /** age public keys. The backup host needs only these, never a private key. */
@@ -89,6 +110,7 @@ const CREDENTIAL_SHAPES: { pattern: RegExp; what: string }[] = [
   { pattern: /^xox[baprs]-/i, what: "a Slack token" },
   { pattern: /^ATATT[A-Za-z0-9]/, what: "an Atlassian API token" },
   { pattern: /^gh[pousr]_[A-Za-z0-9]{20,}/, what: "a GitHub token" },
+  { pattern: /^(AKIA|ASIA)[A-Z0-9]{16}$/, what: "an AWS access key id" },
 ];
 
 /** `${NAME}` references, resolved from the environment. */
@@ -145,6 +167,21 @@ function resolveSecrets(config: Config, env: NodeJS.ProcessEnv, allowLiteral: bo
 
   for (const connector of resolved.connectors) {
     connector.token = resolveOne(connector.token, `connectors[].token`, env, allowLiteral, where);
+  }
+
+  if (resolved.store.s3) {
+    const s3 = resolved.store.s3;
+    s3.accessKeyId = resolveOne(s3.accessKeyId, "store.s3.accessKeyId", env, allowLiteral, where);
+    s3.secretAccessKey = resolveOne(
+      s3.secretAccessKey,
+      "store.s3.secretAccessKey",
+      env,
+      allowLiteral,
+      where,
+    );
+    if (s3.sessionToken !== undefined) {
+      s3.sessionToken = resolveOne(s3.sessionToken, "store.s3.sessionToken", env, allowLiteral, where);
+    }
   }
   if (resolved.alerts?.webhook) {
     resolved.alerts.webhook.url = resolveOne(
