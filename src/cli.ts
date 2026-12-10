@@ -1,0 +1,409 @@
+#!/usr/bin/env node
+/**
+ * The command line.
+ *
+ * Two things it does deliberately:
+ *
+ * - **Exit codes mean something.** 0 is a clean run, 1 is a failure, 2 is a
+ *   run that finished but found something worth looking at. A cron job can
+ *   act on that without parsing output.
+ * - **It never prints a credential**, including inside an error. Errors end
+ *   up in logs, in tickets, and in screenshots.
+ */
+import { readFile, writeFile } from "node:fs/promises";
+import { Command } from "commander";
+import {
+  connectorId,
+  ConfigError,
+  EXAMPLE_CONFIG,
+  loadConfig,
+  type Config,
+  type ConnectorConfig,
+} from "./config.js";
+import { HubSpotConnector } from "./connectors/hubspot.js";
+import type { Connector } from "./connectors/types.js";
+import { WebhookChannel, type Channel } from "./core/alert.js";
+import type { AllowLists, Thresholds } from "./core/detect.js";
+import { runJob } from "./core/job.js";
+import { verifyStore } from "./core/verify.js";
+import { AgeCipher, generateKeyPair, PlaintextCipher, type Cipher } from "./store/cipher.js";
+import { openLocalBackend } from "./store/local.js";
+import { Store } from "./store/store.js";
+
+/** 0 clean, 1 failed, 2 finished with findings. */
+export const EXIT_OK = 0;
+export const EXIT_FAILED = 1;
+export const EXIT_FINDINGS = 2;
+
+export interface Io {
+  out: (line: string) => void;
+  err: (line: string) => void;
+}
+
+const stdio: Io = {
+  out: (line) => process.stdout.write(`${line}\n`),
+  err: (line) => process.stderr.write(`${line}\n`),
+};
+
+export function buildProgram(io: Io = stdio): Command {
+  const program = new Command();
+
+  program
+    .name("saas-backup")
+    .description("Back up HubSpot to storage you own, and notice mass changes.")
+    .option("-c, --config <path>", "path to the config file", "saas-backup.json")
+    .option("--allow-literal-secrets", "permit credentials written into the config file", false)
+    .exitOverride();
+
+  program
+    .command("init")
+    .description("Create a store and an example config file")
+    .action(async () => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: true });
+      io.out(`Created a store at ${store.backend.description}`);
+      io.out(
+        config.encryption?.recipients.length
+          ? `Encrypted to ${String(config.encryption.recipients.length)} age recipient(s).`
+          : "Not encrypted. Add age recipients to the config and run init again on a new store to change that.",
+      );
+    });
+
+  program
+    .command("example-config")
+    .description("Print an example config file")
+    .action(() => {
+      io.out(JSON.stringify(EXAMPLE_CONFIG, null, 2));
+    });
+
+  program
+    .command("keygen")
+    .description("Generate an age key pair for encrypting a store")
+    .option("--out <path>", "write the private key here instead of printing it")
+    .action(async (options: { out?: string }) => {
+      const pair = await generateKeyPair();
+
+      if (options.out === undefined) {
+        io.out("Private key (keep this off the backup host):");
+        io.out(pair.identity);
+      } else {
+        // 0600: the private key is the only thing standing between a stolen
+        // store and the data in it.
+        await writeFile(options.out, `${pair.identity}\n`, { mode: 0o600 });
+        io.out(`Private key written to ${options.out} (mode 0600).`);
+      }
+
+      io.out("");
+      io.out("Recipient (public, safe to put in the config):");
+      io.out(pair.recipient);
+      io.out("");
+      io.out("The backup host needs only the recipient. Keep the private key somewhere");
+      io.out("else: a host that can write backups should not be able to read them.");
+    });
+
+  program
+    .command("check")
+    .description("Verify the config and the credentials, without reading any data")
+    .action(async () => {
+      const config = await load(program);
+      let ok = true;
+
+      for (const entry of config.connectors) {
+        const connector = build(entry);
+        const result = await connector.check();
+        const name = connectorId(entry);
+
+        if (result.ok) {
+          io.out(`ok   ${name}: ${result.identity ?? "credentials accepted"}`);
+        } else {
+          ok = false;
+          io.err(`FAIL ${name}:`);
+          for (const problem of result.problems) io.err(`       ${problem}`);
+        }
+        for (const warning of result.warnings) io.out(`warn ${name}: ${warning}`);
+      }
+
+      if (!ok) process.exitCode = EXIT_FAILED;
+    });
+
+  program
+    .command("backup")
+    .description("Run a backup, look for mass changes, and write a report")
+    .option("--full-listing", "list every record to find deletions the vendor does not report")
+    .option("--no-detect", "store changes without running the detectors")
+    .option("--dry-run-alerts", "find and report, but send nothing")
+    .action(async (options: { fullListing?: boolean; detect?: boolean; dryRunAlerts?: boolean }) => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: false });
+
+      let worstExit = EXIT_OK;
+
+      for (const entry of config.connectors) {
+        const result = await runJob({
+          store,
+          connector: build(entry),
+          fullListing: options.fullListing === true ? "always" : (config.fullListing ?? "auto"),
+          detect: options.detect !== false,
+          channels: options.dryRunAlerts === true ? [] : channels(config),
+          ...thresholdOptions(config),
+          ...(config.alerts?.minSeverity === undefined
+            ? {}
+            : { minSeverity: config.alerts.minSeverity }),
+          ...(config.alerts?.suppressionHours === undefined
+            ? {}
+            : { suppressionMs: config.alerts.suppressionHours * 60 * 60 * 1000 }),
+          onProgress: () => undefined,
+        });
+
+        io.out(summarise(result.run.runId, result.run.status, result.run.types));
+        for (const note of result.run.notes) io.out(`  note: ${note}`);
+
+        for (const finding of result.findings) {
+          io.out(`  [${finding.severity}] ${finding.detector}: ${finding.summary}`);
+        }
+
+        if (result.findings.length > 0) worstExit = Math.max(worstExit, EXIT_FINDINGS);
+        if (result.run.status === "failed") worstExit = EXIT_FAILED;
+
+        for (const delivery of result.deliveries) {
+          if (!delivery.ok) io.err(`  alert via ${delivery.channel} failed: ${delivery.error ?? ""}`);
+        }
+
+        io.out(`  report: ${store.backend.description}/runs/${result.run.runId}/report.md`);
+      }
+
+      process.exitCode = worstExit;
+    });
+
+  program
+    .command("runs")
+    .description("List the runs in the store")
+    .option("-n, --limit <count>", "how many to show", "20")
+    .action(async (options: { limit: string }) => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: false });
+
+      const ids = (await store.listRunIds()).slice(-Number(options.limit)).reverse();
+      if (ids.length === 0) {
+        io.out("No runs yet.");
+        return;
+      }
+
+      for (const runId of ids) {
+        try {
+          const manifest = await store.readManifest(runId);
+          const counts = Object.entries(manifest.counts)
+            .flatMap(([connector, types]) =>
+              Object.entries(types).map(
+                ([type, c]) =>
+                  `${connector}/${type} +${String(c.created)} ~${String(c.updated)} -${String(c.deleted + c.missing)}`,
+              ),
+            )
+            .join("  ");
+          io.out(`${runId}  ${manifest.status.padEnd(10)}  ${counts}`);
+        } catch {
+          io.out(`${runId}  (manifest unreadable)`);
+        }
+      }
+    });
+
+  program
+    .command("show")
+    .argument("[runId]", "the run to show; defaults to the most recent")
+    .description("Print a run's report")
+    .action(async (runId: string | undefined) => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: false });
+
+      const id = runId ?? (await store.lastRunId());
+      if (id === undefined) {
+        io.err("There are no runs in this store yet.");
+        process.exitCode = EXIT_FAILED;
+        return;
+      }
+
+      try {
+        const bytes = await store.backend.get(`runs/${id}/report.md`);
+        io.out(new TextDecoder().decode(bytes));
+      } catch {
+        io.err(`No report for run ${id}.`);
+        process.exitCode = EXIT_FAILED;
+      }
+    });
+
+  program
+    .command("verify")
+    .description("Check that stored files match what each run recorded, and that the chain is intact")
+    .option("-n, --last <count>", "check only the most recent runs")
+    .option("--chain-only", "check the manifest chain without re-hashing every file", false)
+    .action(async (options: { last?: string; chainOnly: boolean }) => {
+      const config = await load(program);
+      const { store } = await openStore(config, { create: false });
+
+      const result = await verifyStore({
+        store,
+        chainOnly: options.chainOnly,
+        ...(options.last === undefined ? {} : { lastRuns: Number(options.last) }),
+      });
+
+      io.out(
+        `Checked ${String(result.runsChecked)} run(s) and ${String(result.filesChecked)} file(s).`,
+      );
+
+      if (result.ok) {
+        io.out("No problems found.");
+        return;
+      }
+
+      io.err(`${String(result.problems.length)} problem(s):`);
+      for (const problem of result.problems) {
+        io.err(`  ${problem.kind} in run ${problem.runId}${problem.path === undefined ? "" : ` (${problem.path})`}`);
+        io.err(`    ${problem.detail}`);
+      }
+      process.exitCode = EXIT_FAILED;
+    });
+
+  program
+    .command("restore")
+    .description("Not implemented yet")
+    .action(() => {
+      io.err("restore is not implemented yet.");
+      io.err("");
+      io.err("Stored records are plain JSON under records/<connector>/<type>/<id>/,");
+      io.err("one file per version, newest last. Read them with any tool; the format");
+      io.err("is documented in FORMAT.md. Writing data back to a vendor is a later stage,");
+      io.err("and this message will stay here until it genuinely works.");
+      process.exitCode = EXIT_FAILED;
+    });
+
+  return program;
+}
+
+// ---- helpers ------------------------------------------------------------
+
+async function load(program: Command): Promise<Config> {
+  const options = program.opts<{ config: string; allowLiteralSecrets: boolean }>();
+  return await loadConfig(options.config, { allowLiteralSecrets: options.allowLiteralSecrets });
+}
+
+async function openStore(config: Config, options: { create: boolean }): Promise<{ store: Store }> {
+  const backend = await openLocalBackend(config.store.path);
+  const cipher = await buildCipher(config);
+
+  if (options.create) {
+    return {
+      store: await Store.create(backend, cipher, {
+        recipients: config.encryption?.recipients ?? [],
+        createdBy: "saas-backup",
+      }),
+    };
+  }
+  return { store: await Store.open(backend, cipher) };
+}
+
+async function buildCipher(config: Config): Promise<Cipher> {
+  const recipients = config.encryption?.recipients ?? [];
+  if (recipients.length === 0) return new PlaintextCipher();
+
+  const identityFile = config.encryption?.identityFile;
+  if (identityFile === undefined || identityFile === null) {
+    // Write-only: this host can add to the backup but cannot read it back.
+    // That is the intended arrangement for an unattended backup host.
+    return new AgeCipher({ recipients });
+  }
+
+  const text = await readFile(identityFile, "utf8");
+  const identities = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !line.startsWith("#"));
+
+  if (identities.length === 0) {
+    throw new ConfigError(`${identityFile} holds no age private key`);
+  }
+  return new AgeCipher({ recipients, identities });
+}
+
+function build(entry: ConnectorConfig): Connector {
+  switch (entry.kind) {
+    case "hubspot":
+      return new HubSpotConnector({
+        token: entry.token,
+        ...(entry.baseUrl === undefined ? {} : { baseUrl: entry.baseUrl }),
+        ...(entry.types === undefined ? {} : { types: entry.types }),
+        ...(entry.associationsFor === undefined ? {} : { associationsFor: entry.associationsFor }),
+        ...(entry.pageSize === undefined ? {} : { pageSize: entry.pageSize }),
+        ...(entry.perSecond === undefined ? {} : { perSecond: entry.perSecond }),
+        ...(entry.searchLagMs === undefined ? {} : { searchLagMs: entry.searchLagMs }),
+      });
+  }
+}
+
+function channels(config: Config): Channel[] {
+  const webhook = config.alerts?.webhook;
+  if (webhook === undefined) return [];
+  return [
+    new WebhookChannel({
+      url: webhook.url,
+      ...(webhook.headers === undefined ? {} : { headers: webhook.headers }),
+    }),
+  ];
+}
+
+function thresholdOptions(
+  config: Config,
+): { thresholds?: Partial<Thresholds>; allow?: AllowLists } {
+  const result: { thresholds?: Partial<Thresholds>; allow?: AllowLists } = {};
+  if (config.detectors?.thresholds !== undefined) {
+    result.thresholds = config.detectors.thresholds;
+  }
+  const allow = config.detectors?.allow;
+  if (allow !== undefined) {
+    result.allow = {
+      ...(allow.actors === undefined ? {} : { actors: allow.actors }),
+      ...(allow.fields === undefined ? {} : { fields: allow.fields }),
+      ...(allow.types === undefined ? {} : { types: allow.types }),
+    };
+  }
+  return result;
+}
+
+function summarise(
+  runId: string,
+  status: string,
+  types: { type: string; created: number; updated: number; deleted: number; missing: number }[],
+): string {
+  const parts = types.map(
+    (t) =>
+      `${t.type} +${String(t.created)} ~${String(t.updated)} -${String(t.deleted + t.missing)}`,
+  );
+  return `${runId}  ${status}  ${parts.join("  ")}`;
+}
+
+/** Entry point. Errors are reported in one line, without a stack or a credential. */
+export async function main(argv: readonly string[], io: Io = stdio): Promise<number> {
+  try {
+    await buildProgram(io).parseAsync(argv, { from: "user" });
+    return process.exitCode === undefined ? EXIT_OK : Number(process.exitCode);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      io.err(error.message);
+      return EXIT_FAILED;
+    }
+    if (isCommanderExit(error)) {
+      return error.exitCode;
+    }
+    io.err(error instanceof Error ? error.message : String(error));
+    return EXIT_FAILED;
+  }
+}
+
+function isCommanderExit(error: unknown): error is { exitCode: number } {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    typeof (error).code === "string" &&
+    (error as { code: string }).code.startsWith("commander.")
+  );
+}

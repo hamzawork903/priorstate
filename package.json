@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "bin": {
-    "saas-backup": "./dist/cli/main.js"
+    "saas-backup": "./dist/main.js"
   },
   "files": [
     "dist",

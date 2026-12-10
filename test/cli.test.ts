@@ -1,0 +1,314 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FakeHubSpot } from "./fakes/hubspot.js";
+import { EXIT_FAILED, EXIT_FINDINGS, EXIT_OK, main, type Io } from "../src/cli.js";
+import { ConfigError, parseConfig } from "../src/config.js";
+
+const SLOW = 60_000;
+
+let dir: string;
+let fake: FakeHubSpot;
+
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "saas-backup-cli-"));
+  fake = new FakeHubSpot();
+  fake.properties.deals = [{ name: "dealname" }, { name: "amount" }];
+  await fake.start();
+});
+
+afterEach(async () => {
+  await fake.stop();
+  await rm(dir, { recursive: true, force: true });
+  process.exitCode = undefined;
+});
+
+/** Collects what the CLI printed, so a test can read it. */
+function capture(): Io & { stdout: string; stderr: string } {
+  const lines: string[] = [];
+  const errors: string[] = [];
+  return {
+    out: (line) => lines.push(line),
+    err: (line) => errors.push(line),
+    get stdout() {
+      return lines.join("\n");
+    },
+    get stderr() {
+      return errors.join("\n");
+    },
+  };
+}
+
+async function writeConfig(extra: Record<string, unknown> = {}): Promise<string> {
+  const path = join(dir, "config.json");
+  await writeFile(
+    path,
+    JSON.stringify({
+      store: { path: join(dir, "store") },
+      connectors: [{ kind: "hubspot", token: "${TEST_HUBSPOT_TOKEN}", types: ["deals"] }],
+      ...extra,
+    }),
+  );
+  process.env.TEST_HUBSPOT_TOKEN = "pat-test-token";
+  return path;
+}
+
+async function run(args: string[], io: Io): Promise<number> {
+  process.exitCode = undefined;
+  return await main(args, io);
+}
+
+describe("config loading", () => {
+  it("resolves a secret from the environment", () => {
+    const config = parseConfig(
+      {
+        store: { path: "./store" },
+        connectors: [{ kind: "hubspot", token: "${MY_TOKEN}" }],
+      },
+      { env: { MY_TOKEN: "pat-na1-real" } },
+    );
+    expect(config.connectors[0]?.token).toBe("pat-na1-real");
+  });
+
+  it("says which variable is missing rather than failing later", () => {
+    expect(() =>
+      parseConfig(
+        { store: { path: "./s" }, connectors: [{ kind: "hubspot", token: "${ABSENT}" }] },
+        { env: {} },
+      ),
+    ).toThrow(/ABSENT is not set/);
+  });
+
+  it("refuses a credential written straight into the config", () => {
+    // The whole point: config files get committed.
+    expect(() =>
+      parseConfig(
+        { store: { path: "./s" }, connectors: [{ kind: "hubspot", token: "pat-na1-abc-def" }] },
+        { env: {} },
+      ),
+    ).toThrow(/looks like a HubSpot private app token/);
+  });
+
+  it("refuses a Slack webhook written straight into the config", () => {
+    expect(() =>
+      parseConfig(
+        {
+          store: { path: "./s" },
+          connectors: [{ kind: "hubspot", token: "${T}" }],
+          alerts: { webhook: { url: "https://hooks.slack.com/services/T0/B0/xyz" } },
+        },
+        { env: { T: "x" } },
+      ),
+    ).toThrow(/looks like a Slack webhook/);
+  });
+
+  it("allows a literal when the operator says so explicitly", () => {
+    const config = parseConfig(
+      { store: { path: "./s" }, connectors: [{ kind: "hubspot", token: "pat-na1-abc" }] },
+      { env: {}, allowLiteralSecrets: true },
+    );
+    expect(config.connectors[0]?.token).toBe("pat-na1-abc");
+  });
+
+  it("names the field when the config is the wrong shape", () => {
+    const error = (() => {
+      try {
+        parseConfig({ store: {}, connectors: [] }, { env: {} });
+        return undefined;
+      } catch (e) {
+        return e;
+      }
+    })();
+
+    expect(error).toBeInstanceOf(ConfigError);
+    expect(String(error)).toContain("store.path");
+  });
+});
+
+describe("saas-backup init and check", () => {
+  it("creates a store and says whether it is encrypted", async () => {
+    const io = capture();
+    const config = await writeConfig();
+
+    expect(await run(["--config", config, "init"], io)).toBe(EXIT_OK);
+    expect(io.stdout).toContain("Created a store");
+    expect(io.stdout).toContain("Not encrypted");
+  });
+
+  it("refuses to create a store twice over an existing one", async () => {
+    const io = capture();
+    const config = await writeConfig();
+
+    await run(["--config", config, "init"], io);
+    expect(await run(["--config", config, "init"], io)).toBe(EXIT_FAILED);
+    expect(io.stderr).toContain("already exists");
+  });
+
+  it("reports a missing config file in one line, not a stack", async () => {
+    const io = capture();
+    const code = await run(["--config", join(dir, "absent.json"), "check"], io);
+
+    expect(code).toBe(EXIT_FAILED);
+    expect(io.stderr).toContain("cannot read the config file");
+    expect(io.stderr).not.toContain("at Object.");
+  });
+
+  it("prints an example config that holds no secrets", async () => {
+    const io = capture();
+    await run(["example-config"], io);
+
+    expect(io.stdout).toContain("${HUBSPOT_TOKEN}");
+    expect(io.stdout).not.toMatch(/pat-[a-z0-9]{2,4}-/);
+  });
+});
+
+describe("saas-backup keygen", () => {
+  it("writes the private key with restrictive permissions and prints only the recipient", async () => {
+    const io = capture();
+    const keyPath = join(dir, "age.key");
+
+    expect(await run(["keygen", "--out", keyPath], io)).toBe(EXIT_OK);
+
+    const key = await readFile(keyPath, "utf8");
+    expect(key).toMatch(/^AGE-SECRET-KEY-1/);
+    // The private key must not be in what was printed.
+    expect(io.stdout).not.toContain(key.trim());
+    expect(io.stdout).toMatch(/age1[a-z0-9]+/);
+  });
+
+  it("explains why the private key should not live on the backup host", async () => {
+    const io = capture();
+    await run(["keygen", "--out", join(dir, "k")], io);
+    expect(io.stdout).toContain("should not be able to read them");
+  });
+});
+
+describe("saas-backup backup", () => {
+  async function configuredAgainstFake(): Promise<string> {
+    const path = join(dir, "config.json");
+    await writeFile(
+      path,
+      JSON.stringify({
+        store: { path: join(dir, "store") },
+        connectors: [
+          {
+            kind: "hubspot",
+            token: "${TEST_HUBSPOT_TOKEN}",
+            types: ["deals"],
+            baseUrl: fake.url,
+          },
+        ],
+      }),
+    );
+    process.env.TEST_HUBSPOT_TOKEN = "pat-test-token";
+    return path;
+  }
+
+  it(
+    "runs, stores records, and exits 0 when nothing is wrong",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+
+      fake.seedMany("deals", 5, (i) => ({ dealname: `Deal ${String(i + 1)}`, amount: "100" }));
+
+      const code = await run(["--config", config, "backup"], io);
+
+      expect(code).toBe(EXIT_OK);
+      expect(io.stdout).toContain("deals +5");
+      expect(io.stdout).toContain("report:");
+    },
+    SLOW,
+  );
+
+  it(
+    "exits 2 when a detector fires, so a cron job can act on it",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+
+      fake.seedMany("deals", 300, (i) => ({ dealname: String(i), amount: String(i + 1) }));
+      await run(["--config", config, "backup"], io);
+
+      for (let i = 1; i <= 300; i += 1) fake.archive("deals", `deals-${String(i)}`);
+
+      const after = capture();
+      const code = await run(["--config", config, "backup"], after);
+
+      expect(code).toBe(EXIT_FINDINGS);
+      expect(after.stdout).toContain("mass-deletion");
+    },
+    SLOW,
+  );
+
+  it(
+    "show prints the report of the most recent run",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+      fake.seedMany("deals", 3, (i) => ({ dealname: String(i) }));
+      await run(["--config", config, "backup"], io);
+
+      const shown = capture();
+      expect(await run(["--config", config, "show"], shown)).toBe(EXIT_OK);
+      expect(shown.stdout).toContain("# Backup run");
+    },
+    SLOW,
+  );
+
+  it(
+    "runs lists what has happened",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+      fake.seedMany("deals", 3, (i) => ({ dealname: String(i) }));
+      await run(["--config", config, "backup"], io);
+
+      const listed = capture();
+      await run(["--config", config, "runs"], listed);
+      expect(listed.stdout).toContain("complete");
+      expect(listed.stdout).toContain("hubspot/deals");
+    },
+    SLOW,
+  );
+
+  it(
+    "verify confirms an untouched store, and reports a damaged one",
+    async () => {
+      const io = capture();
+      const config = await configuredAgainstFake();
+      await run(["--config", config, "init"], io);
+      fake.seedMany("deals", 3, (i) => ({ dealname: String(i) }));
+      await run(["--config", config, "backup"], io);
+
+      const clean = capture();
+      expect(await run(["--config", config, "verify"], clean)).toBe(EXIT_OK);
+      expect(clean.stdout).toContain("No problems found");
+
+      // Damage one stored record, as a failing disk would.
+      const recordDir = join(dir, "store", "records", "hubspot", "deals", "deals-1");
+      const { readdir } = await import("node:fs/promises");
+      const names = await readdir(recordDir);
+      await writeFile(join(recordDir, names[0] ?? ""), "{}");
+
+      const damaged = capture();
+      expect(await run(["--config", config, "verify"], damaged)).toBe(EXIT_FAILED);
+      expect(damaged.stderr).toContain("wrong-hash");
+    },
+    SLOW,
+  );
+
+  it("restore says plainly that it does not work yet", async () => {
+    const io = capture();
+    const config = await writeConfig();
+
+    expect(await run(["--config", config, "restore"], io)).toBe(EXIT_FAILED);
+    expect(io.stderr).toContain("not implemented yet");
+    expect(io.stderr).toContain("FORMAT.md");
+  });
+});
