@@ -292,7 +292,7 @@ Rules:
 ### 8.5 Storage backends
 
 - **Local disk.** For a NAS, a mounted volume or testing.
-- **S3-compatible.** AWS S3, Cloudflare R2, Backblaze B2, MinIO and others through the AWS SDK for S3 (Apache-2.0). Write-once behaviour uses conditional writes where the backend supports them (to verify per backend).
+- **S3-compatible.** AWS S3, Cloudflare R2, Backblaze B2, Garage and others through the AWS SDK for S3 (Apache-2.0). Not MinIO: its open-source builds were archived and withdrawn in 2026. Write-once behaviour uses conditional writes where the backend supports them (to verify per backend).
 
 ### 8.6 Concurrency and resume
 
@@ -467,7 +467,11 @@ Read in HubSpot's own 2026-03 OpenAPI specification (`GET /crm/objects/2026-03/c
     `S3Backend.checkCapabilities` probes the bucket at open time and refuses
     both a store that rejects a conditional write and one that accepts a
     conditional write over an existing object. A compatibility list in a README
-    goes stale; a probe does not.*
+    goes stale; a probe does not.* Vindicated sooner than expected: on
+    11 December 2026 `dl.min.io` began answering `410 Gone` for every
+    community build, the open-source MinIO projects having been archived with
+    no further security updates. The README recommendation was wrong within
+    weeks of being written; the probe needed no change.
 
 12. **Whether Rewind or ProBackup alert on mass changes.** **Yes, ProBackup
     does.** Its "Smart Alerts", on Pro and Premium plans, flag an unusual

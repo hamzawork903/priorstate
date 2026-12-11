@@ -133,13 +133,18 @@ replace `store.path` with `store.s3`:
 ```
 
 The bucket must support conditional writes (`If-None-Match: *`), because that
-is how the run lock works. AWS S3, Cloudflare R2 and current MinIO builds
-document support for it; Backblaze B2 has been reported to answer `501 Not
-Implemented`, and older MinIO and Ceph builds may not support it either. Rather
-than rely on a compatibility list, `saas-backup` probes the bucket when it
-opens the store: it refuses one that rejects a conditional write, and also one
-that *accepts* a conditional write over an object that already exists, since
-that would make the lock appear to work while two runs wrote at once.
+is how the run lock works. AWS S3 and Cloudflare R2 document support for it.
+Backblaze B2 has been reported to answer `501 Not Implemented`, and older Ceph
+builds may not support it either. Rather than rely on a compatibility list,
+`saas-backup` probes the bucket when it opens the store: it refuses one that
+rejects a conditional write, and also one that *accepts* a conditional write
+over an object that already exists, since that would make the lock appear to
+work while two runs wrote at once.
+
+This page used to recommend MinIO. It no longer does: as of 11 December 2026
+`dl.min.io` answers `410 Gone` for every community build, and says the
+open-source MinIO Server, client and KES projects are archived, unmaintained,
+and receive no security updates or advisories. Don't put backups behind it.
 
 This has not yet been run against a real bucket of any kind. See
 [SECURITY.md](SECURITY.md).
