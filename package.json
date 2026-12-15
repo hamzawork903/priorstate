@@ -31,10 +31,9 @@
   },
   "author": "hamzawork903",
   "license": "MIT",
-  "private": true,
   "type": "module",
   "bin": {
-    "priorstate": "./dist/main.js"
+    "priorstate": "dist/main.js"
   },
   "files": [
     "dist",
