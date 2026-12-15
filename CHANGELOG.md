@@ -25,6 +25,21 @@ v0.1.0; when it does, the change will be listed here.
 
 ### Fixed
 
+- **A changed record could be reported as unchanged.** `flatten` marked the
+  root of a record with an empty path prefix, but `""` is a key JSON allows.
+  A top-level field named `""` therefore produced the empty path, was mistaken
+  for the root and dropped: `{"": false}` flattened to nothing, exactly like
+  `{}`, and `diffFields` found no change between them. `{"": {a: 1}}` collided
+  with `{a: 1}` the same way. The content hash moved, so a new version was
+  stored, with no field change to explain it — and `changedValues`, which
+  feeds the run report and the detectors, shared the blind spot. A backup tool
+  saying "nothing changed" about a record that did change fails at the one
+  thing it exists to do. The root is now marked by a value no key can produce.
+  Found by the property test asserting that a moved content hash always yields
+  at least one field change; fast-check draws a new seed each run, so it sat
+  latent until a run generated `""` as a key. The four counterexamples are now
+  pinned as ordinary tests, so this no longer depends on a lucky seed.
+
 - **The Jira connector could not read any real site.** A first run with no
   project list in the config built the query `ORDER BY updated ASC` and
   nothing else, and Jira Cloud refuses a query with no restriction on

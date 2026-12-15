@@ -30,6 +30,27 @@ describe("flatten", () => {
     const flat = flatten({ "a.b": 1, a: { b: 2 } });
     expect([...flat.keys()].sort()).toEqual(["a%2Eb", "a.b"]);
   });
+
+  /**
+   * The root used to be marked by an empty prefix, but `""` is a key JSON
+   * allows, so a top-level `""` produced the empty path, was mistaken for the
+   * root, and was dropped. These are the cases the property test found.
+   */
+  it("keeps a field whose key is the empty string", () => {
+    const flat = flatten({ "": false });
+    expect([...flat.keys()]).toEqual([""]);
+    expect(flat.get("")).toBe(false);
+  });
+
+  it("does not collide an empty-string key with the root", () => {
+    expect([...flatten({ "": { a: 1 } }).keys()]).toEqual([".a"]);
+    expect([...flatten({ a: 1 }).keys()]).toEqual(["a"]);
+  });
+
+  it("still gives the root object no path of its own", () => {
+    expect([...flatten({}).keys()]).toEqual([]);
+    expect([...flatten(null).keys()]).toEqual([]);
+  });
 });
 
 describe("diffFields", () => {
@@ -101,6 +122,21 @@ describe("diffFields", () => {
     expect(changes).toHaveLength(1);
     expect(changes[0]?.field).toBe(WHOLE_RECORD);
     expect(changes[0]?.emptied).toBe(true);
+  });
+
+  /**
+   * Counterexamples the property test below produced on 15 December 2026.
+   * They are pinned here because fast-check draws a new seed each run: the
+   * property is the net, and these are the fish it caught.
+   */
+  it.each([
+    [{ "": false }, {}],
+    [{ "": { a: 1 } }, { a: 1 }],
+    [{ "": 1 }, { "": 2 }],
+    [{}, { "": null }],
+  ])("sees a change between %j and %j, where the key is the empty string", (before, after) => {
+    expect(contentHash(before)).not.toBe(contentHash(after));
+    expect(diffFields(before, after).length).toBeGreaterThan(0);
   });
 
   it("finds a change whenever the content hash moved, for any pair of records", () => {
