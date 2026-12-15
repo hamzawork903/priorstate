@@ -26,6 +26,10 @@ npm test
 Node 24 or later. No other tooling is needed; every test runs against fake
 vendor APIs served on a loopback port, so nothing contacts a real service.
 
+CI is parked at the moment: GitHub is not starting runners for this account,
+so `.github/workflows/ci.yml` only runs when triggered by hand. Until that is
+fixed, your local `npm run check` is the check.
+
 ## Rules that are not negotiable
 
 These exist because of what the tool is trusted with. A change that breaks one
