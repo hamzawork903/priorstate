@@ -319,7 +319,7 @@ This section is the point. A backup tool that overstates itself is worse than
 none, because you stop checking.
 
 - **No restore.** `priorstate restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then `diff` and `export` get the old values *out*; putting them back into the vendor is manual.
-- **Barely tested against real APIs.** One live HubSpot run against a nearly empty portal, 11 December 2026. No live Jira run, no live S3 run, and no live run large enough to trigger a single detector. Everything else is tested against fakes built from published documentation — which catches a great deal, and cannot catch what the documentation gets wrong. Two Jira behaviours the docs do not settle (whether `changelog/bulkfetch` exists on every site, and how the enhanced search endpoint signals its last page) are coded defensively rather than assumed.
+- **Barely tested against real APIs.** One live HubSpot run against a nearly empty portal (11 December 2026) and one live Jira run against a site of 2 projects and 12 issues (15 December 2026). No live S3 run, and no live run yet large enough to trigger a single detector. Everything else is tested against fakes built from published documentation — which catches a great deal, and cannot catch what the documentation gets wrong. The Jira run proved that point immediately: it found that the connector could not read *any* real site, because it sent a query Jira refuses and the fake accepted ([what happened](PLAN.md)). That is fixed. How the enhanced search endpoint signals its last page is still coded defensively rather than assumed.
 - **Jira deletions can only ever be "missing".** Jira Cloud has no issue-level trash and no endpoint listing deleted issues, and answers `404` both for an issue that is gone and for one your account cannot see. So it reports issues that stopped appearing, and does not claim to know why.
 - **Not real time.** It runs on a schedule. An alert arrives after the next run, not the moment damage happens.
 - **Not everything in each app.** HubSpot core CRM objects and Jira issues only. Not HubSpot marketing emails, workflows, dashboards or engagements; not Jira boards, sprints, filters, dashboards or anything from Jira Service Management.
@@ -329,7 +329,7 @@ none, because you stop checking.
 ### Still to come before v0.1
 
 - [ ] A real HubSpot run with enough data to exercise the detectors
-- [ ] A run against a real Jira site
+- [x] A run against a real Jira site — done 15 December 2026; it found a bug that stopped the connector reading any real site
 - [ ] A run against a real S3 bucket
 - [ ] One green CI run — the workflow starts, but jobs are not being allocated a runner ([why](PLAN.md))
 

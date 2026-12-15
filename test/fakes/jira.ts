@@ -721,9 +721,21 @@ export function parseJql(jql: string, timeZone: string): ParsedJql {
     rest = rest.slice(0, order.index).trim();
   }
 
-  if (rest === "") return result;
+  // Jira Cloud refuses a query carrying no restriction at all. The fake did
+  // not, which let the connector ship a first-run query that failed against
+  // every real site. A fake more permissive than the thing it stands in for
+  // is worse than no fake, so this is the real message, verbatim.
+  if (rest === "") {
+    throw new Error(
+      "Unbounded JQL queries are not allowed here. Please add a search restriction to your query.",
+    );
+  }
 
   for (const clause of rest.split(/\s+AND\s+/i)) {
+    // Matches every issue, since every issue is in a project. The connector
+    // sends it when it has no other restriction, to satisfy the rule above.
+    if (/^project\s+is\s+not\s+empty$/i.test(clause.trim())) continue;
+
     const projects = /^project\s+in\s+\(([^)]*)\)$/i.exec(clause.trim());
     if (projects) {
       result.projects = (projects[1] ?? "")

@@ -441,6 +441,26 @@ describe("the fake's own JQL", () => {
     expect(() => parseJql('updated >= "2026-06-01 10:00:30"', "UTC")).toThrow(/invalid/);
   });
 
+  /**
+   * Found by the first live run against a real Jira site, on 15 December 2026.
+   *
+   * A first run with no project list produced `ORDER BY updated ASC` and
+   * nothing else, which Jira Cloud refuses. The fake accepted it, so the whole
+   * suite passed against a connector that could not read any real site. The
+   * fake now enforces the rule, which makes every other test in this file a
+   * guard against it coming back.
+   */
+  it("refuses a query carrying no restriction, as Jira Cloud does", () => {
+    expect(() => parseJql("ORDER BY updated ASC", "UTC")).toThrow(/Unbounded JQL queries/);
+    expect(() => parseJql("", "UTC")).toThrow(/Unbounded JQL queries/);
+  });
+
+  it("accepts the restriction the connector adds when it has no other", () => {
+    expect(parseJql("project is not EMPTY ORDER BY updated ASC", "UTC")).toEqual({
+      orderBy: "updated",
+    });
+  });
+
   it("reads a bare date as midnight in the account's zone", () => {
     expect(parseJqlDate("2026-06-01", "UTC")).toBe(Date.parse("2026-06-01T00:00:00.000Z"));
     expect(parseJqlDate("2026-06-01 00:00", "Australia/Sydney")).toBe(

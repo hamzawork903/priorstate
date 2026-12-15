@@ -23,7 +23,34 @@ v0.1.0; when it does, the change will be listed here.
   collapsed sections. No limit was softened: "What it does not do" keeps every
   item and now says why it exists.
 
+### Fixed
+
+- **The Jira connector could not read any real site.** A first run with no
+  project list in the config built the query `ORDER BY updated ASC` and
+  nothing else, and Jira Cloud refuses a query with no restriction on
+  `/rest/api/3/search/jql`: "Unbounded JQL queries are not allowed here."
+  Every real first run on a default config would have failed. The fake Jira
+  server accepted it, so 39 tests passed against a connector that could not do
+  its job — the one rule the fake did not enforce, despite its own comment
+  warning that a fake more permissive than Jira lets the connector learn a
+  query a real site rejects. The connector now adds `project is not EMPTY`
+  when it has no other restriction: every issue is in a project, so it matches
+  everything and changes no result. The fake now rejects an unbounded query
+  with Atlassian's own message, which turns every other Jira test into a guard
+  against this returning. Found by the first live Jira run, on 15 December
+  2026.
+
 ### Added
+
+- **A first live run against a real Jira site.** On 15 December 2026 the Jira
+  connector ran against a real Atlassian site: credentials, a first backup, an
+  incremental second run that wrote nothing, and `verify`. Counts: 2 projects,
+  12 issue versions, 7 configuration snapshots, 3 attachment blobs, 2 issues
+  carrying links; `verify` checked 2 runs and 22 files and found no problems.
+  Two behaviours were confirmed rather than assumed:
+  `/rest/api/3/changelog/bulkfetch`, which is experimental and the reason the
+  per-issue fallback exists, is present and returns the shape the parser
+  reads; and `accountType: "atlassian"` maps to `user`.
 
 - **A dependency-free reader, and every store now carries one.** FORMAT.md
   promised two things it was not delivering: that a copy of the specification
