@@ -97,7 +97,7 @@ export function buildAlert(input: AlertInput): AlertMessage | undefined {
   }
 
   lines.push("");
-  lines.push(`Full report: saas-backup show ${input.runId}`);
+  lines.push(`Full report: priorstate show ${input.runId}`);
   lines.push("No field values are included. Read the stored versions for those.");
 
   return {

@@ -13,7 +13,7 @@ let dir: string;
 let fake: FakeHubSpot;
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "saas-backup-cli-"));
+  dir = await mkdtemp(join(tmpdir(), "priorstate-cli-"));
   fake = new FakeHubSpot();
   fake.properties.deals = [{ name: "dealname" }, { name: "amount" }];
   await fake.start();
@@ -180,7 +180,7 @@ describe("config loading", () => {
   });
 });
 
-describe("saas-backup init and check", () => {
+describe("priorstate init and check", () => {
   it("creates a store and says whether it is encrypted", async () => {
     const io = capture();
     const config = await writeConfig();
@@ -217,7 +217,7 @@ describe("saas-backup init and check", () => {
   });
 });
 
-describe("saas-backup keygen", () => {
+describe("priorstate keygen", () => {
   it("writes the private key with restrictive permissions and prints only the recipient", async () => {
     const io = capture();
     const keyPath = join(dir, "age.key");
@@ -238,7 +238,7 @@ describe("saas-backup keygen", () => {
   });
 });
 
-describe("saas-backup backup", () => {
+describe("priorstate backup", () => {
   async function configuredAgainstFake(): Promise<string> {
     const path = join(dir, "config.json");
     await writeFile(
@@ -424,7 +424,7 @@ describe("saas-backup backup", () => {
   });
 });
 
-describe("saas-backup diff and export", () => {
+describe("priorstate diff and export", () => {
   async function configuredAgainstFake(): Promise<string> {
     const path = join(dir, "config.json");
     await writeFile(
@@ -539,7 +539,7 @@ describe("saas-backup diff and export", () => {
   );
 });
 
-describe("saas-backup prune", () => {
+describe("priorstate prune", () => {
   async function configuredAgainstFake(): Promise<string> {
     const path = join(dir, "config.json");
     await writeFile(

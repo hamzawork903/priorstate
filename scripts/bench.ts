@@ -19,7 +19,7 @@ import { Store } from "../src/store/store.js";
 
 const count = Number(process.argv[2] ?? "2000");
 
-const root = await mkdtemp(join(tmpdir(), "saas-backup-bench-"));
+const root = await mkdtemp(join(tmpdir(), "priorstate-bench-"));
 const fake = new FakeHubSpot();
 fake.properties.deals = [{ name: "dealname" }, { name: "amount" }, { name: "dealstage" }];
 await fake.start();

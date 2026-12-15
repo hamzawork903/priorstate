@@ -42,7 +42,7 @@ describe("reading a store back", () => {
   const at = (seconds: number): Date => new Date(Date.parse("2026-08-03T02:00:00.000Z") + seconds * 1000);
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "saas-backup-inspect-"));
+    root = await mkdtemp(join(tmpdir(), "priorstate-inspect-"));
     store = await Store.create(await openLocalBackend(root), new PlaintextCipher(), {
       createdBy: "test",
       now: at(0),

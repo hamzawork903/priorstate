@@ -1,0 +1,11 @@
+{
+  "store": { "path": "./store" },
+  "connectors": [
+    {
+      "kind": "hubspot",
+      "token": "${HUBSPOT_TOKEN}",
+      "types": ["contacts", "companies", "deals", "tickets"]
+    }
+  ],
+  "fullListing": "auto"
+}

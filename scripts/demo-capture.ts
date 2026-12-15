@@ -32,7 +32,7 @@ interface Line {
 }
 
 const session: Line[] = [];
-const dir = await mkdtemp(join(tmpdir(), "saas-backup-demo-"));
+const dir = await mkdtemp(join(tmpdir(), "priorstate-demo-"));
 
 function note(text: string): void {
   session.push({ kind: "blank", text: "" }, { kind: "note", text: `# ${text}` });
@@ -44,15 +44,15 @@ async function run(args: string[], { show = true } = {}): Promise<void> {
   // `main` reports through `process.exitCode`, which is sticky. A real shell
   // gives each command a clean one; running them in one process does not.
   process.exitCode = undefined;
-  const code = await main(["--config", join(dir, "saas-backup.json"), ...args], io);
+  const code = await main(["--config", join(dir, "priorstate.json"), ...args], io);
   process.exitCode = undefined;
 
-  console.log(`\n$ saas-backup ${args.join(" ")}`);
+  console.log(`\n$ priorstate ${args.join(" ")}`);
   for (const line of lines) console.log(line);
   console.log(`# exit ${String(code)}`);
   if (!show) return;
 
-  session.push({ kind: "blank", text: "" }, { kind: "cmd", text: `$ saas-backup ${args.join(" ")}` });
+  session.push({ kind: "blank", text: "" }, { kind: "cmd", text: `$ priorstate ${args.join(" ")}` });
   for (const line of lines) {
     // The store lives in a temp directory, so every path here names this
     // machine and its user. None of that belongs in a published image.
@@ -66,7 +66,7 @@ fake.properties.deals = [{ name: "dealname" }, { name: "amount" }, { name: "deal
 await fake.start();
 
 await writeFile(
-  join(dir, "saas-backup.json"),
+  join(dir, "priorstate.json"),
   JSON.stringify({
     store: { path: join(dir, "store") },
     connectors: [{ kind: "hubspot", token: "${DEMO_TOKEN}", types: ["deals"], baseUrl: fake.url }],
@@ -174,10 +174,10 @@ function runs(line: Line): [string, string][] {
   if (line.kind === "cmd") {
     const rest = t.slice(2);
     if (rest.trim() === "") return [["$ ", C.prompt]];
-    const [, verb = "", tail = ""] = /^saas-backup (\S+)(.*)$/.exec(rest) ?? [];
+    const [, verb = "", tail = ""] = /^priorstate (\S+)(.*)$/.exec(rest) ?? [];
     return [
       ["$ ", C.prompt],
-      ["saas-backup ", C.accent],
+      ["priorstate ", C.accent],
       [verb, C.text],
       [tail, C.muted],
     ];
@@ -273,11 +273,11 @@ keyframes.push(
 const height = TOP + PAD * 2 + LH * drawn.length;
 const width = 920;
 const label =
-  "Terminal session: saas-backup notices that a workflow set the amount to zero on " +
+  "Terminal session: priorstate notices that a workflow set the amount to zero on " +
   "300 of 400 deals, and the previous value is still readable in the store.";
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" viewBox="0 0 ${String(width)} ${String(height)}" role="img" aria-label="${label}">
-<title>saas-backup: a bulk overwrite caught, with the old value still readable</title>
+<title>priorstate: a bulk overwrite caught, with the old value still readable</title>
 <style>
 text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-size:14px}
 .chrome{font-size:12.5px;fill:${C.muted}}
@@ -291,7 +291,7 @@ ${keyframes.join("\n")}
 <path d="M0.5 12a11.5 11.5 0 0 1 11.5-11.5h${String(width - 24)}a11.5 11.5 0 0 1 11.5 11.5v${String(TOP - 12)}H0.5z" fill="${C.chrome}"/>
 <line x1="0.5" y1="${String(TOP)}" x2="${String(width - 0.5)}" y2="${String(TOP)}" stroke="${C.edge}"/>
 <circle cx="24" cy="23" r="5.5" fill="${C.red}"/><circle cx="44" cy="23" r="5.5" fill="${C.amber}"/><circle cx="64" cy="23" r="5.5" fill="${C.green}"/>
-<text class="chrome" x="${String(width / 2)}" y="27" text-anchor="middle">saas-backup — recorded against the in-repo fake HubSpot, synthetic records</text>
+<text class="chrome" x="${String(width / 2)}" y="27" text-anchor="middle">priorstate — recorded against the in-repo fake HubSpot, synthetic records</text>
 ${body.join("\n")}
 <g class="cursor"><rect x="${String(PAD + CH * 2)}" y="${String(cursorY)}" width="${String(CH)}" height="17" fill="${C.accent}"/></g>
 </svg>

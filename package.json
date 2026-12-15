@@ -1,5 +1,5 @@
 {
-  "name": "saas-backup",
+  "name": "priorstate",
   "version": "0.0.0",
   "private": true,
   "description": "Self-hosted backup for HubSpot and Jira Cloud, with alerts for mass deletion and bulk overwrite.",
@@ -9,7 +9,7 @@
     "node": ">=24"
   },
   "bin": {
-    "saas-backup": "./dist/main.js"
+    "priorstate": "./dist/main.js"
   },
   "files": [
     "dist",

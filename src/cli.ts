@@ -55,9 +55,9 @@ export function buildProgram(io: Io = stdio): Command {
   const program = new Command();
 
   program
-    .name("saas-backup")
+    .name("priorstate")
     .description("Back up HubSpot and Jira Cloud to storage you own, and notice mass changes.")
-    .option("-c, --config <path>", "path to the config file", "saas-backup.json")
+    .option("-c, --config <path>", "path to the config file", "priorstate.json")
     .option("--allow-literal-secrets", "permit credentials written into the config file", false)
     .option("--log-json", "write structured logs to stderr, for unattended runs", false)
     .exitOverride();
@@ -381,7 +381,7 @@ export function buildProgram(io: Io = stdio): Command {
         return;
       }
 
-      const result = await applyPrune(store, plan, "saas-backup");
+      const result = await applyPrune(store, plan, "priorstate");
       io.out(`Removed ${String(result.removed)} file(s).`);
       if (result.recordPath !== undefined) io.out(`Recorded in ${result.recordPath}.`);
 
@@ -554,7 +554,7 @@ async function openStore(config: Config, options: { create: boolean }): Promise<
     return {
       store: await Store.create(backend, cipher, {
         recipients: config.encryption?.recipients ?? [],
-        createdBy: "saas-backup",
+        createdBy: "priorstate",
       }),
     };
   }

@@ -24,7 +24,7 @@ let store: Store;
 const at = (days: number): Date => new Date(T0 + days * DAY);
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "saas-backup-prune-"));
+  root = await mkdtemp(join(tmpdir(), "priorstate-prune-"));
   store = await Store.create(await openLocalBackend(root), new PlaintextCipher(), {
     createdBy: "test",
     now: at(0),

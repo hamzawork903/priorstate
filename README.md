@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/hero.svg" width="920" alt="saas-backup — self-hosted backup for HubSpot and Jira Cloud. Every version kept. Mass deletes and bulk overwrites flagged before you need the restore.">
+  <img src="assets/hero.svg" width="920" alt="priorstate — self-hosted backup for HubSpot and Jira Cloud. Every version kept. Mass deletes and bulk overwrites flagged before you need the restore.">
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="PRIOR-ART.md">Prior art</a>
 </p>
 
-> **Status: in development, not released.** `saas-backup` is a working name. The HubSpot and Jira Cloud backups, the detectors and the command line all work and are covered by tests, including end-to-end tests against fake HubSpot and Jira APIs. It has been run against a real HubSpot portal once, on 11 December 2026: credentials, first backup, incremental second run and `verify` all behaved. That portal was nearly empty, so the change detectors have still only ever seen synthetic data. It has not been run against a real Jira site or a real S3 bucket, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
+> **Status: in development, not released.** `priorstate` is a working name. The HubSpot and Jira Cloud backups, the detectors and the command line all work and are covered by tests, including end-to-end tests against fake HubSpot and Jira APIs. It has been run against a real HubSpot portal once, on 11 December 2026: credentials, first backup, incremental second run and `verify` all behaved. That portal was nearly empty, so the change detectors have still only ever seen synthetic data. It has not been run against a real Jira site or a real S3 bucket, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
 
 A self-hosted tool that backs up your HubSpot and Jira Cloud data to storage you own, keeps every version of every record, and alerts you when a run looks like a mass deletion or a bulk overwrite.
 
@@ -35,7 +35,7 @@ nothing in HubSpot looks wrong. The next run says what happened, who did it,
 and what the value used to be.
 
 <p align="center">
-  <img src="assets/demo.svg" width="920" alt="Terminal session: saas-backup notices that a workflow set the amount to zero on 300 of 400 deals, and the previous value is still readable in the store.">
+  <img src="assets/demo.svg" width="920" alt="Terminal session: priorstate notices that a workflow set the amount to zero on 300 of 400 deals, and the previous value is still readable in the store.">
 </p>
 
 <p align="center">
@@ -72,7 +72,7 @@ holds the private key.
 ```bash
 npm install && npm run build
 
-node dist/main.js example-config > saas-backup.json   # then edit it
+node dist/main.js example-config > priorstate.json   # then edit it
 export HUBSPOT_TOKEN=...                              # a private app token
 node dist/main.js init
 node dist/main.js check                               # credentials and scopes, reads no data
@@ -136,7 +136,7 @@ The bucket must support conditional writes (`If-None-Match: *`), because that
 is how the run lock works. AWS S3 and Cloudflare R2 document support for it.
 Backblaze B2 has been reported to answer `501 Not Implemented`, and older Ceph
 builds may not support it either. Rather than rely on a compatibility list,
-`saas-backup` probes the bucket when it opens the store: it refuses one that
+`priorstate` probes the bucket when it opens the store: it refuses one that
 rejects a conditional write, and also one that *accepts* a conditional write
 over an object that already exists, since that would make the lock appear to
 work while two runs wrote at once.
@@ -155,7 +155,7 @@ This has not yet been run against a real bucket of any kind. See
 scheduler can tell the three apart. A cron line:
 
 ```cron
-0 2 * * * cd /opt/saas-backup && node dist/main.js backup --log-json >>/var/log/saas-backup.log 2>&1
+0 2 * * * cd /opt/priorstate && node dist/main.js backup --log-json >>/var/log/priorstate.log 2>&1
 ```
 
 Or in Docker, with the store and config mounted in:
@@ -163,9 +163,9 @@ Or in Docker, with the store and config mounted in:
 ```bash
 docker run --rm \
   -v /srv/backups/crm:/store \
-  -v /etc/saas-backup.json:/app/saas-backup.json:ro \
+  -v /etc/priorstate.json:/app/priorstate.json:ro \
   -e HUBSPOT_TOKEN -e JIRA_API_TOKEN -e ALERT_WEBHOOK_URL \
-  saas-backup backup --log-json
+  priorstate backup --log-json
 ```
 
 Two runs cannot write to one store at once: the first takes a lock, and the
@@ -177,7 +177,7 @@ second `SIGTERM` exits immediately.
 Add `prune` on a slower schedule once the store has history worth trimming:
 
 ```cron
-0 4 * * 0 cd /opt/saas-backup && node dist/main.js prune --keep-days 90 --yes
+0 4 * * 0 cd /opt/priorstate && node dist/main.js prune --keep-days 90 --yes
 ```
 
 ## Speed
@@ -204,7 +204,7 @@ portal is. Against a real API the vendor's rate limit will dominate both.
 
 ## What it does not do
 
-- **No restore.** `saas-backup restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then `diff` and `export` get the old values out of the store; putting them back into the vendor is manual.
+- **No restore.** `priorstate restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then `diff` and `export` get the old values out of the store; putting them back into the vendor is manual.
 - **Barely tested against real APIs.** One live HubSpot run against a nearly empty portal, on 11 December 2026. No live Jira run, no live S3 run, and no live run large enough to trigger a single detector. Everything else is tested against fake APIs built from the published documentation. That catches a great deal, and it does not catch what the documentation gets wrong. Two Jira behaviours the documentation does not settle — whether `changelog/bulkfetch` exists on every site, and how the enhanced search endpoint signals its last page — are coded defensively rather than assumed.
 - **Jira deletions can only ever be "missing".** Jira Cloud has no issue-level trash and no endpoint that lists deleted issues, and it answers `404` both for an issue that is gone and for one your account cannot see. So the tool reports issues that stopped appearing, and does not claim to know why.
 - **Not real time.** It runs on a schedule. An alert arrives after the next run, not the moment damage happens.

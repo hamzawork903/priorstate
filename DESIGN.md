@@ -1,6 +1,6 @@
 # Design: backup and mass-change alerts for HubSpot and Jira Cloud
 
-**Draft, 9 December 2026. Working name: `saas-backup`. No code exists yet.**
+**Draft, 9 December 2026. Working name: `priorstate`. No code exists yet.**
 
 This document describes what the tool does, how it is built, and why. The build order and schedule are in [PLAN.md](PLAN.md). Facts about vendor APIs are marked **(verified)** when they were read in official docs on 9 December 2026, and **(to verify)** when they still need checking before the code depends on them.
 
@@ -79,7 +79,7 @@ Deletions are visible: the records are gone. **Bulk overwrites are silent.** The
 | IT or platform engineer | A backup that runs in their own infrastructure, with keys they hold and logs they can audit |
 | Agency managing tools for several clients | One instance per client, each writing to the client's own bucket |
 
-**Scenario A: a bulk overwrite.** At 02:00 a sync tool maps the wrong field and sets `amount` to 0 on 4,200 deals. The 06:00 run sees 4,200 deals changed, all on one field, all to the same value, all by one integration. It sends an alert listing the field, the count, the actor and ten example deal ids. The admin opens the run report, confirms the damage, and (from stage 3) runs `saas-backup revert --run <id> --field amount --dry-run`.
+**Scenario A: a bulk overwrite.** At 02:00 a sync tool maps the wrong field and sets `amount` to 0 on 4,200 deals. The 06:00 run sees 4,200 deals changed, all on one field, all to the same value, all by one integration. It sends an alert listing the field, the count, the actor and ten example deal ids. The admin opens the run report, confirms the damage, and (from stage 3) runs `priorstate revert --run <id> --field amount --dry-run`.
 
 **Scenario B: a mass deletion.** A departing user deletes 600 Jira issues in one project. The next run's full id listing finds them missing. The alert says 600 issues, 18% of project OPS, disappeared since the last run. The admin uses `show` to read any of them as they were.
 
@@ -107,7 +107,7 @@ GitHub searches for `backup jira hubspot`, `saas backup jira slack notion`, `bac
 ## 6. Architecture
 
 ```
-                 ┌───────────────────────── saas-backup run ─────────────────────────┐
+                 ┌───────────────────────── priorstate run ─────────────────────────┐
                  │                                                                    │
   HubSpot API ◀──┤  Connector: hubspot ─┐                                             │
                  │                      │   records,      ┌──────────┐   versions,    │
@@ -146,7 +146,7 @@ interface Connector {
   id: "hubspot" | "jira" | string
   // Describes what the connector can back up and how it detects change.
   describe(): Promise<ConnectorInfo>
-  // Checks credentials and scopes without reading data. Used by `saas-backup check`.
+  // Checks credentials and scopes without reading data. Used by `priorstate check`.
   check(): Promise<CheckResult>
   // Records changed since the cursor, oldest first. Ends with the next cursor.
   changes(scope: Scope, cursor: Cursor | null): AsyncIterable<RecordEvent | CursorEvent>
@@ -282,7 +282,7 @@ Rules:
 ### 8.3 Integrity
 
 - `manifest.json` lists every file the run wrote with its SHA-256, and includes the SHA-256 of the previous run's manifest. The chain makes silent edits or deletions detectable.
-- `saas-backup verify` checks the chain, the checksums, that every version referenced by the index exists, and (with the private key) that files decrypt.
+- `priorstate verify` checks the chain, the checksums, that every version referenced by the index exists, and (with the private key) that files decrypt.
 - With S3, the docs explain how to turn on bucket versioning and Object Lock so even the backup credentials cannot delete history.
 
 ### 8.4 Retention
@@ -339,16 +339,16 @@ Design choices:
 
 | Command | What it does |
 |---|---|
-| `saas-backup init` | Writes a config file, creates the store, generates an age key pair and tells the user where to keep the private key |
-| `saas-backup check` | Verifies credentials and scopes, store access and the lock, prints what a run would back up and an estimate of quota use. Changes nothing |
-| `saas-backup run` | One backup run, then detection and alerts |
-| `saas-backup report [run]` | Prints a run's report |
-| `saas-backup show <connector> <type> <id> [--at <time>]` | Prints a record as it was at a time, and lists its versions |
-| `saas-backup diff <connector> <type> <id> <time1> <time2>` | Field-level differences between two versions |
-| `saas-backup verify` | Integrity check, section 8.3 |
-| `saas-backup prune [--dry-run]` | Applies retention |
-| `saas-backup export <connector> <type> --at <time> --to <dir>` | Writes decrypted plain JSON or CSV of a type at a point in time |
-| `saas-backup revert ...` | Stage 3: section 12 |
+| `priorstate init` | Writes a config file, creates the store, generates an age key pair and tells the user where to keep the private key |
+| `priorstate check` | Verifies credentials and scopes, store access and the lock, prints what a run would back up and an estimate of quota use. Changes nothing |
+| `priorstate run` | One backup run, then detection and alerts |
+| `priorstate report [run]` | Prints a run's report |
+| `priorstate show <connector> <type> <id> [--at <time>]` | Prints a record as it was at a time, and lists its versions |
+| `priorstate diff <connector> <type> <id> <time1> <time2>` | Field-level differences between two versions |
+| `priorstate verify` | Integrity check, section 8.3 |
+| `priorstate prune [--dry-run]` | Applies retention |
+| `priorstate export <connector> <type> --at <time> --to <dir>` | Writes decrypted plain JSON or CSV of a type at a point in time |
+| `priorstate revert ...` | Stage 3: section 12 |
 
 Exit codes distinguish success, success with alerts, incomplete run, and failure, so cron or a monitoring system can act on them.
 
@@ -365,7 +365,7 @@ Exit codes distinguish success, success with alerts, incomplete run, and failure
 The narrowest restore with the highest value, and the natural next step after an alert:
 
 ```
-saas-backup revert hubspot --run 2026-12-10T06-00-00Z --type deal --field amount --dry-run
+priorstate revert hubspot --run 2026-12-10T06-00-00Z --type deal --field amount --dry-run
 ```
 
 - Takes the records a run saw changing on the given fields, and sets those fields back to the values in the previous stored version.

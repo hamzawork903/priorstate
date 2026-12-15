@@ -142,7 +142,7 @@ export class S3Backend implements Backend {
    * is the failure this prevents.
    */
   async checkCapabilities(): Promise<void> {
-    const probe = `${this.#prefix === "" ? "" : `${this.#prefix}/`}.saas-backup-probe`;
+    const probe = `${this.#prefix === "" ? "" : `${this.#prefix}/`}.priorstate-probe`;
     const bytes = new TextEncoder().encode("probe");
 
     const first = await this.#send("PUT", probe, {

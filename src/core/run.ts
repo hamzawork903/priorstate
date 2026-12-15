@@ -29,7 +29,7 @@ import { timestampForPath } from "./paths.js";
 import type { Store, WrittenFile } from "../store/store.js";
 import { RunLock, LockLostError } from "../store/lock.js";
 
-export const TOOL = "saas-backup";
+export const TOOL = "priorstate";
 
 /**
  * How far before the last deletion scan the next one starts. Covers clock

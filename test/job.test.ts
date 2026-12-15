@@ -25,7 +25,7 @@ const tick = (ms: number): void => {
 
 beforeEach(async () => {
   t = Date.parse("2026-10-05T02:00:00.000Z");
-  root = await mkdtemp(join(tmpdir(), "saas-backup-job-"));
+  root = await mkdtemp(join(tmpdir(), "priorstate-job-"));
   store = await Store.create(await openLocalBackend(root), new PlaintextCipher(), {
     createdBy: "test",
     now: now(),

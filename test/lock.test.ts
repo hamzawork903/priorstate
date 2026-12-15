@@ -18,7 +18,7 @@ describe("RunLock", () => {
   const lockFor = (runId: string): RunLock => new RunLock(backend, runId, { now });
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "saas-backup-lock-"));
+    root = await mkdtemp(join(tmpdir(), "priorstate-lock-"));
     backend = await openLocalBackend(root);
     clock = new Date("2026-12-09T06:00:00Z");
   });

@@ -1,4 +1,4 @@
-# Plan: building saas-backup
+# Plan: building priorstate
 
 **Written 9 December 2026. Progress updated as work lands.**
 
@@ -198,7 +198,7 @@ Add about 25% for things going wrong: v0.1 by week 7 or 8, v0.4 in about six mon
 These were open questions at the start of Stage 0. Each is settled below, with
 the reason, so a later change is a deliberate reversal rather than a drift.
 
-1. **Name.** Keep `saas-backup` for now. It is plain and it does not promise
+1. **Name.** Keep `priorstate` for now. It is plain and it does not promise
    coverage the tool does not have, as long as the README keeps saying which
    two applications are supported. Revisit before the npm publish, not before.
 2. **HubSpot before Jira.** Settled: HubSpot first. HubSpot has no maintained

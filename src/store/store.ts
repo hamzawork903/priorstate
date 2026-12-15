@@ -118,7 +118,7 @@ export class Store {
       bytes = await backend.get(STORE_INFO_PATH);
     } catch (error) {
       if (error instanceof NotFoundError) {
-        throw new NoStoreError(`no store at ${backend.description}; run "saas-backup init" first`);
+        throw new NoStoreError(`no store at ${backend.description}; run "priorstate init" first`);
       }
       throw error;
     }

@@ -14,7 +14,7 @@ describe("LocalBackend", () => {
   let backend: LocalBackend;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "saas-backup-test-"));
+    root = await mkdtemp(join(tmpdir(), "priorstate-test-"));
     backend = await openLocalBackend(root);
   });
 

@@ -235,7 +235,7 @@ export function parseJson<T>(schema: z.ZodType<T>, path: string, bytes: Uint8Arr
     if (typeof format === "number" && format > FORMAT_VERSION) {
       throw new FormatError(
         path,
-        `written in format version ${format}; this release reads up to ${FORMAT_VERSION}. Upgrade saas-backup to read it.`,
+        `written in format version ${format}; this release reads up to ${FORMAT_VERSION}. Upgrade priorstate to read it.`,
       );
     }
   }

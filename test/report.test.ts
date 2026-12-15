@@ -244,7 +244,7 @@ describe("buildAlert", () => {
       status: "complete",
       findings: [finding()],
     });
-    expect(message?.text).toContain("saas-backup show r1");
+    expect(message?.text).toContain("priorstate show r1");
   });
 });
 

@@ -21,7 +21,7 @@ describe("Store", () => {
   let backend: LocalBackend;
 
   beforeEach(async () => {
-    root = await mkdtemp(join(tmpdir(), "saas-backup-store-"));
+    root = await mkdtemp(join(tmpdir(), "priorstate-store-"));
     backend = await openLocalBackend(root);
   });
 
@@ -274,7 +274,7 @@ describe("Store", () => {
       runId,
       startedAt: `${runId.replace(/-(\d{2})-(\d{2})Z$/, ":$1:$2Z")}`,
       finishedAt: `${runId.replace(/-(\d{2})-(\d{2})Z$/, ":$1:$2Z")}`,
-      tool: "saas-backup test",
+      tool: "priorstate test",
       status: "complete",
       previousRunId: previous?.runId ?? null,
       previousManifestHash: hash,
@@ -285,7 +285,7 @@ describe("Store", () => {
     it("writes and reads a manifest", async () => {
       const store = await newStore();
       await store.putManifest(manifest("2026-12-09T06-00-00Z", null, null));
-      expect((await store.readManifest("2026-12-09T06-00-00Z")).tool).toBe("saas-backup test");
+      expect((await store.readManifest("2026-12-09T06-00-00Z")).tool).toBe("priorstate test");
     });
 
     it("chains runs by the previous manifest's hash", async () => {

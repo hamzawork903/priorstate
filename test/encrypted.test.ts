@@ -23,7 +23,7 @@ let fake: FakeHubSpot;
 let keys: { identity: string; recipient: string };
 
 beforeEach(async () => {
-  dir = await mkdtemp(join(tmpdir(), "saas-backup-enc-"));
+  dir = await mkdtemp(join(tmpdir(), "priorstate-enc-"));
   keys = await generateKeyPair();
 
   fake = new FakeHubSpot();

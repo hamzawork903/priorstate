@@ -47,7 +47,7 @@ Timestamps in paths are UTC ISO 8601 with `:` replaced by `-`: `2026-12-09T06-00
   "format": 1,
   "storeId": "01JF8Z3K7Q2M4N6P8R0T2V4X6Y",
   "createdAt": "2026-12-09T06:00:00Z",
-  "createdBy": "saas-backup 0.1.0",
+  "createdBy": "priorstate 0.1.0",
   "encryption": { "scheme": "age", "recipients": ["age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p"] },
   "connectors": ["hubspot"]
 }
@@ -113,7 +113,7 @@ A run writes a snapshot only when its content differs from the last one written,
 {
   "format": 1,
   "prunedAt": "2026-12-09T07:00:00Z",
-  "tool": "saas-backup",
+  "tool": "priorstate",
   "previousPruneId": "prunes/2026-11-09T07-00-00Z.json",
   "previousPruneHash": "sha256:5e91…",
   "policy": { "keepVersionsForDays": 90 },
@@ -139,7 +139,7 @@ The record is written after the deletions, not before, so a prune interrupted ha
   "runId": "2026-12-09T06-00-00Z",
   "startedAt": "2026-12-09T06:00:00Z",
   "finishedAt": "2026-12-09T06:04:51Z",
-  "tool": "saas-backup 0.1.0",
+  "tool": "priorstate 0.1.0",
   "status": "complete",
   "previousRunId": "2026-12-08T06-00-00Z",
   "previousManifestHash": "sha256:7d31…",

@@ -5,7 +5,7 @@
  * so the output has to be worth reading later: one JSON record per event,
  * shipped to wherever logs go.
  *
- * This is separate from what the commands print. `saas-backup backup` writes
+ * This is separate from what the commands print. `priorstate backup` writes
  * lines for a person to read on stdout; the log is a second, machine-readable
  * stream on stderr, off unless asked for. Making one output serve both ends up
  * serving neither.

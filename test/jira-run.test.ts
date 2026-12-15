@@ -29,7 +29,7 @@ const tick = (ms: number): void => {
 
 beforeEach(async () => {
   t = Date.parse("2026-08-03T02:00:00.000Z");
-  root = await mkdtemp(join(tmpdir(), "saas-backup-jira-"));
+  root = await mkdtemp(join(tmpdir(), "priorstate-jira-"));
   store = await Store.create(await openLocalBackend(root), new PlaintextCipher(), {
     createdBy: "test",
     now: now(),

@@ -36,7 +36,7 @@ that CRM to storage. The threat model follows from those two facts.
   stored unencrypted beside encrypted records, so they hold no values either.
 - **Silent corruption or tampering of the store.** Every run records the hash
   and size of every file it wrote, and each manifest names the hash of the
-  previous run's manifest. `saas-backup verify` checks both, and works without
+  previous run's manifest. `priorstate verify` checks both, and works without
   the private key.
 - **Two runs writing at once.** A lock taken with a conditional write. An
   S3-compatible bucket that cannot do conditional writes is refused when the
@@ -75,7 +75,7 @@ setting, this tool is not a good fit as it stands.
 
 ## Handling keys
 
-- Generate with `saas-backup keygen --out age.key`. The file is written mode
+- Generate with `priorstate keygen --out age.key`. The file is written mode
   0600.
 - Put only the recipient (public key) in the config on the backup host.
 - Keep the private key somewhere the backup host cannot reach. A host that can
