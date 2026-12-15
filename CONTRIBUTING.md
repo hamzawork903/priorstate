@@ -19,16 +19,36 @@ before writing code, and why the fake vendor comes first.
 
 ```bash
 npm install
-npm run check      # type check, lint, tests
-npm test
+npm run hooks:install   # once: secret scan on commit, checks on push
+npm run ci              # type check, lint, tests, secret scan
 ```
 
-Node 24 or later. No other tooling is needed; every test runs against fake
-vendor APIs served on a loopback port, so nothing contacts a real service.
+Node 24 or later. Every test runs against fake vendor APIs served on a
+loopback port, so nothing contacts a real service.
+
+| Command | What it runs |
+|---|---|
+| `npm run check` | Type check, lint, tests |
+| `npm run ci` | The above, plus a gitleaks scan of the history |
+| `npm test` | Tests only |
+| `npm run secrets` | The secret scan on its own |
+| `npm run hooks:install` | Points `core.hooksPath` at [`scripts/hooks/`](scripts/hooks/) |
+
+`npm run ci` needs [gitleaks](https://github.com/gitleaks/gitleaks)
+(`winget install Gitleaks.Gitleaks`, or `brew install gitleaks`). It fails
+rather than skipping the scan if gitleaks is absent, because a scan that
+quietly does nothing gets read as "no secrets found".
+
+**Please run `npm run hooks:install` once.** It installs a `pre-commit` hook
+that scans staged changes for secrets, and a `pre-push` hook that runs
+`npm run check`. Both are in the repository rather than in `.git/hooks`, which
+is not cloned — before this, a fresh clone had no secret scanning at all.
+`git commit --no-verify` and `git push --no-verify` skip them when you mean to.
 
 CI is parked at the moment: GitHub is not starting runners for this account,
 so `.github/workflows/ci.yml` only runs when triggered by hand. Until that is
-fixed, your local `npm run check` is the check.
+fixed, your local `npm run ci` is the only check there is. That is also why
+the `pre-push` hook runs the full suite: nothing downstream will catch it.
 
 ## Rules that are not negotiable
 
@@ -98,7 +118,7 @@ self-contained: no external fonts, no network requests, and a
 
 ## Style
 
-TypeScript, strict, ESM. `npm run check` must pass.
+TypeScript, strict, ESM. `npm run ci` must pass.
 
 Comments should say why, not what. If a line looks odd, the comment explains
 what goes wrong without it.

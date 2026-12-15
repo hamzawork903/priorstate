@@ -1,0 +1,6 @@
+#!/bin/sh
+# Block a commit whose staged changes contain a secret.
+#
+# Versioned on purpose. The equivalent in .git/hooks is not cloned, so every
+# fresh clone had no protection at all. Install with: npm run hooks:install
+exec node "$(git rev-parse --show-toplevel)/scripts/secret-scan.mjs" --staged

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Keep a broken main from ever being pushed.
+#
+# GitHub Actions is not running for this repository, so nothing downstream
+# will catch a failure. This is the last gate. It runs the type checker, the
+# linter and the full test suite, which takes about a minute.
+#
+# To push anyway, knowingly: git push --no-verify
+set -e
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-push: running npm run check ..."
+npm run --silent check
