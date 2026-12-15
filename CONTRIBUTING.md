@@ -87,7 +87,7 @@ npx tsx scripts/demo-capture.ts
 It refuses to write anything containing a local filesystem path, since the
 store it uses lives in a temp directory named after whoever ran it.
 
-`assets/hero.svg` and `assets/flow.svg` are hand-written. All three are
+`assets/banner.svg` and `assets/flow.svg` are hand-written. All three are
 self-contained: no external fonts, no network requests, and a
 `prefers-reduced-motion` rule that leaves each one readable without animation.
 

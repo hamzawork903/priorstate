@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/hero.svg" width="920" alt="priorstate — what did this record look like before? Self-hosted backup for HubSpot and Jira Cloud. Every version kept.">
+  <img src="assets/banner.svg" width="920" alt="priorstate — what did this record look like before? Self-hosted backup for HubSpot and Jira Cloud. Every version kept.">
 </p>
 
 <p align="center">
