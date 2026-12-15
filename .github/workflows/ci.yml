@@ -1,9 +1,18 @@
 name: CI
 
+# Parked. GitHub is not starting runners for this account: every job fails in
+# about a second with zero steps and no runner assigned, in this repository and
+# in others, including a workflow whose only step is `echo`. The jobs below are
+# fine; the platform never runs them. Leaving them on `push` painted every
+# commit of a public repository red and said "the tests fail", which is the
+# opposite of true.
+#
+# To switch back on once Actions works, restore:
+#   push:
+#     branches: [main]
+#   pull_request:
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
