@@ -1,6 +1,6 @@
 {
   "name": "priorstate",
-  "version": "0.0.0",
+  "version": "0.1.0-alpha.1",
   "description": "Self-hosted backup for HubSpot and Jira Cloud. Keeps every version of every record and alerts on mass deletion and bulk overwrite.",
   "keywords": [
     "hubspot",

@@ -92,7 +92,7 @@ description of one.
 Both refuse to write anything containing a local filesystem path, since the
 store they use lives in a temp directory named after whoever ran them.
 
-`assets/banner.svg` and `assets/flow.svg` are hand-written. All three are
+`assets/banner.svg`, `assets/flow.svg` and `assets/social-card.svg` are hand-written (`social-card.png` is rendered from the SVG, 1280x640, for GitHub's social preview). All three are
 self-contained: no external fonts, no network requests, and a
 `prefers-reduced-motion` rule that leaves each one readable without animation.
 

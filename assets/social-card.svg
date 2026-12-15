@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640">
+<defs>
+<radialGradient id="g" cx="50%" cy="30%" r="62%">
+<stop offset="0%" stop-color="#38bdf8" stop-opacity="0.18"/>
+<stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+</radialGradient>
+<linearGradient id="r" x1="0" y1="0" x2="1" y2="0">
+<stop offset="0%" stop-color="#38bdf8" stop-opacity="0.1"/>
+<stop offset="50%" stop-color="#38bdf8"/>
+<stop offset="100%" stop-color="#4ade80" stop-opacity="0.1"/>
+</linearGradient>
+</defs>
+<style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;text-anchor:middle}</style>
+<rect width="1280" height="640" fill="#0b1324"/>
+<rect width="1280" height="640" fill="url(#g)"/>
+<text x="640" y="258" font-size="92" font-weight="600" letter-spacing="-2"><tspan fill="#e2e8f0">prior</tspan><tspan fill="#38bdf8">state</tspan></text>
+<rect x="383" y="288" width="514" height="4" rx="2" fill="url(#r)"/>
+<text x="640" y="356" font-size="31" fill="#e2e8f0">What did this record look like before?</text>
+<text x="640" y="408" font-size="23" fill="#8295ad">Self-hosted backup for HubSpot and Jira Cloud.</text>
+<text x="640" y="444" font-size="23" fill="#8295ad">Every version kept. Mass deletes and bulk overwrites flagged.</text>
+<g font-size="19" fill="#cbd5e1">
+<rect x="398" y="498" width="78" height="38" rx="19" fill="#13203a" stroke="#223049"/><text x="437" y="523">MIT</text>
+<rect x="488" y="498" width="152" height="38" rx="19" fill="#13203a" stroke="#223049"/><text x="564" y="523">TypeScript</text>
+<rect x="652" y="498" width="142" height="38" rx="19" fill="#13203a" stroke="#223049"/><text x="723" y="523">Node 24+</text>
+<rect x="806" y="498" width="176" height="38" rx="19" fill="#13203a" stroke="#223049"/><text x="894" y="523">no telemetry</text>
+</g>
+</svg>
