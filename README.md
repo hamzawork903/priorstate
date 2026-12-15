@@ -9,6 +9,7 @@
   <b><a href="#commands">Commands</a></b> ·
   <b><a href="#how-it-works">How it works</a></b> ·
   <b><a href="#what-it-does-not-do">Limits</a></b> ·
+  <b><a href="#common-questions">FAQ</a></b> ·
   <b><a href="#related-work">Related work</a></b>
 </p>
 
@@ -326,6 +327,46 @@ none, because you stop checking.
 - [ ] A run against a real Jira site
 - [ ] A run against a real S3 bucket
 - [ ] One green CI run — the workflow starts, but jobs are not being allocated a runner ([why](PLAN.md))
+
+---
+
+## Common questions
+
+**Does HubSpot back up my data?**
+HubSpot keeps replicas so *its service* stays available, plus a 90-day recycle
+bin you can restore from, up to 10,000 records at a time. It does not undo a
+bulk **overwrite**. If an automation writes the wrong value to 5,000 deals,
+the previous values are not recoverable from HubSpot.
+
+**Can I restore deleted HubSpot records?**
+From the recycle bin, within 90 days, yes. After that — or if the records were
+*changed* rather than deleted — no. `priorstate` keeps your own copy so the old
+values survive either way, though it does not yet write them back into HubSpot
+(see [What it does not do](#what-it-does-not-do)).
+
+**How do I back up Jira Cloud?**
+Atlassian's Backup Manager produces a site export, and since January 2026
+restores only from backups 30 days old or less. The newer Backup and Restore
+add-on is paid and limited to Premium and Enterprise plans. `priorstate` copies
+issues, comments, worklogs, links and attachments to storage you own, on
+whatever schedule you set.
+
+**Is there an open-source alternative to Rewind, ProBackup or BackupLABS?**
+This is one, for HubSpot and Jira Cloud specifically. The honest difference:
+those are hosted services that **restore**, and this does not restore yet. If
+restoring today matters more than owning the data, use one of them. See
+[Related work](#related-work).
+
+**Where does my data actually go?**
+A directory on your disk, or an S3-compatible bucket you control. Plain JSON in
+a [documented layout](FORMAT.md), optionally encrypted with [age](https://age-encryption.org).
+There is no account, no vendor copy and no telemetry.
+
+**Will it notice if a sync or integration corrupts records overnight?**
+That is what it is for. Five detectors look at each run for mass deletion, bulk
+overwrite, unusual volume, actor spikes and the backup's own health, and send
+one alert per incident. It is **not real time** — a finding arrives with the
+next scheduled run.
 
 ---
 

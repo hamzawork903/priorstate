@@ -1,13 +1,38 @@
 {
   "name": "priorstate",
   "version": "0.0.0",
-  "private": true,
-  "description": "Self-hosted backup for HubSpot and Jira Cloud, with alerts for mass deletion and bulk overwrite.",
-  "license": "MIT",
-  "type": "module",
-  "engines": {
-    "node": ">=24"
+  "description": "Self-hosted backup for HubSpot and Jira Cloud. Keeps every version of every record and alerts on mass deletion and bulk overwrite.",
+  "keywords": [
+    "hubspot",
+    "hubspot-backup",
+    "jira",
+    "jira-cloud",
+    "jira-backup",
+    "crm-backup",
+    "saas-backup",
+    "backup",
+    "backup-tool",
+    "self-hosted",
+    "data-protection",
+    "data-loss-prevention",
+    "disaster-recovery",
+    "versioning",
+    "s3",
+    "age-encryption",
+    "cli"
+  ],
+  "homepage": "https://github.com/hamzawork903/priorstate#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hamzawork903/priorstate.git"
   },
+  "bugs": {
+    "url": "https://github.com/hamzawork903/priorstate/issues"
+  },
+  "author": "hamzawork903",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
   "bin": {
     "priorstate": "./dist/main.js"
   },
@@ -17,6 +42,9 @@
     "README.md",
     "LICENSE"
   ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
