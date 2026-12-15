@@ -33,6 +33,19 @@ export default tseslint.config(
     rules: { "no-restricted-globals": "off" },
   },
   {
+    // The reader script in `examples/` is deliberately plain JavaScript with
+    // no dependencies and no build step, because that is the whole claim it
+    // exists to demonstrate: a store can be read without this project. So it
+    // sits outside the TypeScript project and the type-aware rules have no
+    // types for it. It still gets the ordinary JavaScript rules.
+    files: ["examples/**/*.mjs"],
+    extends: [tseslint.configs.disableTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: false, project: null },
+      globals: { process: "readonly", Buffer: "readonly" },
+    },
+  },
+  {
     // Build configuration sits outside the TypeScript project, so the
     // type-aware rules have no type information for it.
     files: ["*.config.js", "*.config.ts"],

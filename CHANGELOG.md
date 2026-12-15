@@ -25,6 +25,21 @@ v0.1.0; when it does, the change will be listed here.
 
 ### Added
 
+- **A dependency-free reader, and every store now carries one.** FORMAT.md
+  promised two things it was not delivering: that a copy of the specification
+  is written into every store, and that a short reader script ships alongside
+  it. Neither was true. Both are now. `Store.create` writes `FORMAT.md` and
+  `read-store.mjs` into the store root, and refuses to create a store it
+  cannot write them into, so a packaging mistake fails loudly instead of
+  producing a store that quietly breaks the promise. The script uses nothing
+  but Node's own modules and can list types and ids, list a record's versions,
+  print a record as it stood at any past moment, and stream the whole store as
+  JSONL. It does not decrypt: on an `.age` file it prints the exact
+  `age -d -i` command rather than re-implementing age. Eighteen tests drive it
+  as a separate process against stores built by the real storage layer,
+  including the copy found inside the store, covering percent-encoded record
+  ids, tombstones, reading at a past moment, and an unknown format version.
+
 - **A first live run against a real account.** On 11 December 2026 the HubSpot
   connector ran against a real portal: credentials, a first backup, an
   incremental second run that wrote no duplicate versions, configuration
