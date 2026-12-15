@@ -13,7 +13,7 @@ be claimed without.
 | Stage | State |
 |---|---|
 | Stage 0: before code | **Done.** DESIGN.md section 18 worked through; two findings changed the project, see below |
-| Stage 1: v0.1 | **Done except for a live test.** Store, encryption, HubSpot connector, run loop, five detectors, reports, webhook alerts, S3 backend, CLI, Docker image, 365 tests |
+| Stage 1: v0.1 | **Done; first live HubSpot run 11 Dec 2026.** Store, encryption, HubSpot connector, run loop, five detectors, reports, webhook alerts, S3 backend, CLI, Docker image, 365 tests |
 | Going public | Not started. gitleaks runs on every commit and over history in CI; `CONTRIBUTING.md`, `SECURITY.md` and issue templates are written |
 | Stage 2: v0.2 Jira | **Code done, live test outstanding.** Jira connector with a fake Jira site, attachments, configuration snapshots, `diff` and `export`, 428 tests |
 
@@ -44,9 +44,13 @@ Three things are not done and cannot be done here:
   token. Two Jira behaviours the documentation does not settle are coded
   defensively rather than assumed; see DESIGN.md items 15 to 18.
 
-- **A run against a real HubSpot portal.** Needs a developer account and a
-  token. Everything is tested against a fake built from HubSpot's published
-  specification, which cannot catch what the specification gets wrong.
+- **A real HubSpot run big enough to mean something.** Done once, on
+  11 December 2026, against a portal holding two companies: `check`, a first
+  backup, an incremental second run and `verify` all behaved, and HubSpot's
+  new service keys authenticate exactly like the old private-app tokens, so
+  no code changed. What it did not test is everything interesting — no
+  contacts, deals or tickets existed, nothing changed between runs, and no
+  detector fired. The connector is proven; the detectors are not.
 - **A run against a real S3 bucket.** The SigV4 implementation is tested
   against a fake that re-signs with the same code, so the tests prove internal
   consistency, not that AWS would accept the signature.

@@ -13,7 +13,7 @@
   <a href="PRIOR-ART.md">Prior art</a>
 </p>
 
-> **Status: in development, not released.** `saas-backup` is a working name. The HubSpot and Jira Cloud backups, the detectors and the command line all work and are covered by tests, including end-to-end tests against fake HubSpot and Jira APIs. It has not yet been run against a real HubSpot portal or Jira site, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
+> **Status: in development, not released.** `saas-backup` is a working name. The HubSpot and Jira Cloud backups, the detectors and the command line all work and are covered by tests, including end-to-end tests against fake HubSpot and Jira APIs. It has been run against a real HubSpot portal once, on 11 December 2026: credentials, first backup, incremental second run and `verify` all behaved. That portal was nearly empty, so the change detectors have still only ever seen synthetic data. It has not been run against a real Jira site or a real S3 bucket, there is no published package, and the storage format may still change. See [DESIGN.md](DESIGN.md) and [PLAN.md](PLAN.md).
 
 A self-hosted tool that backs up your HubSpot and Jira Cloud data to storage you own, keeps every version of every record, and alerts you when a run looks like a mass deletion or a bulk overwrite.
 
@@ -197,12 +197,15 @@ portal is. Against a real API the vendor's rate limit will dominate both.
 
 ## Still to come before v0.1
 
-- A run against a real HubSpot portal and a real Jira site.
+- A run against a real HubSpot portal with enough data to exercise the detectors. The first live run, on 11 December 2026, backed up a portal holding two companies and nothing else, so it proved the connector, the store and the incremental path, and proved nothing about mass-change detection.
+- A run against a real Jira site.
+- A run against a real S3 bucket.
+- A single green CI run. GitHub Actions has never started on this repository; see PLAN.md.
 
 ## What it does not do
 
 - **No restore.** `saas-backup restore` exists only to tell you it is not implemented. Undoing a bulk change in HubSpot is planned for v0.4. Until then `diff` and `export` get the old values out of the store; putting them back into the vendor is manual.
-- **Not yet run against a real HubSpot portal or Jira site.** Everything is tested against fake APIs built from the published documentation. That catches a great deal, and it does not catch what the documentation gets wrong. Two Jira behaviours the documentation does not settle — whether `changelog/bulkfetch` exists on every site, and how the enhanced search endpoint signals its last page — are coded defensively rather than assumed.
+- **Barely tested against real APIs.** One live HubSpot run against a nearly empty portal, on 11 December 2026. No live Jira run, no live S3 run, and no live run large enough to trigger a single detector. Everything else is tested against fake APIs built from the published documentation. That catches a great deal, and it does not catch what the documentation gets wrong. Two Jira behaviours the documentation does not settle — whether `changelog/bulkfetch` exists on every site, and how the enhanced search endpoint signals its last page — are coded defensively rather than assumed.
 - **Jira deletions can only ever be "missing".** Jira Cloud has no issue-level trash and no endpoint that lists deleted issues, and it answers `404` both for an issue that is gone and for one your account cannot see. So the tool reports issues that stopped appearing, and does not claim to know why.
 - **Not real time.** It runs on a schedule. An alert arrives after the next run, not the moment damage happens.
 - **Not everything in each app.** HubSpot's core CRM objects and Jira issues. HubSpot marketing emails, workflows, dashboards and engagements are not backed up, and neither are Jira boards, sprints, filters, dashboards or anything from Jira Service Management.
