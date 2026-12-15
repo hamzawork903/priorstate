@@ -45,26 +45,26 @@ text{font-family:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberatio
 <text x="26" y="86" xml:space="preserve" style="animation:l0 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">priorstate </tspan><tspan fill="#e2e8f0">check</tspan></text>
 <text x="26" y="108" xml:space="preserve" style="animation:l1 21s infinite both"><tspan fill="#4ade80">ok</tspan><tspan fill="#cbd5e1">   hubspot: HubSpot portal 24681012</tspan></text>
 <text x="26" y="152" xml:space="preserve" style="animation:l3 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">priorstate </tspan><tspan fill="#e2e8f0">backup</tspan></text>
-<text x="26" y="174" xml:space="preserve" style="animation:l4 21s infinite both"><tspan fill="#8295ad">2026-12-15T08-14-13Z  </tspan><tspan fill="#4ade80">complete</tspan><tspan fill="#e2e8f0">  deals +400 ~0 -0</tspan></text>
+<text x="26" y="174" xml:space="preserve" style="animation:l4 21s infinite both"><tspan fill="#8295ad">2026-12-15T08-41-07Z  </tspan><tspan fill="#4ade80">complete</tspan><tspan fill="#e2e8f0">  deals +400 ~0 -0</tspan></text>
 <text x="26" y="218" xml:space="preserve" style="animation:l6 21s infinite both"><tspan fill="#8295ad"># a workflow has just set amount to 0 on 300 of the 400 deals</tspan></text>
 <text x="26" y="262" xml:space="preserve" style="animation:l8 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">priorstate </tspan><tspan fill="#e2e8f0">backup</tspan><tspan fill="#8295ad"> --dry-run-alerts</tspan></text>
-<text x="26" y="284" xml:space="preserve" style="animation:l9 21s infinite both"><tspan fill="#8295ad">2026-12-15T08-14-17Z  </tspan><tspan fill="#4ade80">complete</tspan><tspan fill="#e2e8f0">  deals +0 ~300 -0</tspan></text>
+<text x="26" y="284" xml:space="preserve" style="animation:l9 21s infinite both"><tspan fill="#8295ad">2026-12-15T08-41-11Z  </tspan><tspan fill="#4ade80">complete</tspan><tspan fill="#e2e8f0">  deals +0 ~300 -0</tspan></text>
 <text x="26" y="306" xml:space="preserve" style="animation:l10 21s infinite both"><tspan fill="#cbd5e1">  </tspan><tspan fill="#f87171">[critical]</tspan><tspan fill="#cbd5e1"> bulk-overwrite: properties.amount changed on 300 deals in one</tspan></text>
 <text x="26" y="328" xml:space="preserve" style="animation:l11 21s infinite both"><tspan fill="#cbd5e1">    run, and 100% of them were set to the same value.</tspan></text>
 <text x="26" y="350" xml:space="preserve" style="animation:l12 21s infinite both"><tspan fill="#cbd5e1">  </tspan><tspan fill="#fbbf24">[info]</tspan><tspan fill="#cbd5e1"> actor-spike: Renewal sync made 100% of the 200 deals changes sampled</tspan></text>
 <text x="26" y="372" xml:space="preserve" style="animation:l13 21s infinite both"><tspan fill="#cbd5e1">    from this run (300 changed in all).</tspan></text>
 <text x="26" y="416" xml:space="preserve" style="animation:l15 21s infinite both"><tspan fill="#8295ad"># every version is kept, so the old value is still readable</tspan></text>
 <text x="26" y="460" xml:space="preserve" style="animation:l17 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">priorstate </tspan><tspan fill="#e2e8f0">diff</tspan><tspan fill="#8295ad"> hubspot deals deals-1</tspan></text>
-<text x="26" y="482" xml:space="preserve" style="animation:l18 21s infinite both"><tspan fill="#cbd5e1">2026-12-15T08-14-13Z.json  -&gt;  2026-12-15T08-14-18Z.json</tspan></text>
+<text x="26" y="482" xml:space="preserve" style="animation:l18 21s infinite both"><tspan fill="#cbd5e1">2026-12-15T08-41-07Z.json  -&gt;  2026-12-15T08-41-11Z.json</tspan></text>
 <text x="26" y="504" xml:space="preserve" style="animation:l19 21s infinite both"><tspan fill="#cbd5e1">  properties.amount</tspan></text>
 <text x="26" y="526" xml:space="preserve" style="animation:l20 21s infinite both"><tspan fill="#f87171">    - 10000</tspan></text>
 <text x="26" y="548" xml:space="preserve" style="animation:l21 21s infinite both"><tspan fill="#4ade80">    + 0</tspan></text>
 <text x="26" y="570" xml:space="preserve" style="animation:l22 21s infinite both"><tspan fill="#cbd5e1">  properties.hs_lastmodifieddate</tspan></text>
-<text x="26" y="592" xml:space="preserve" style="animation:l23 21s infinite both"><tspan fill="#f87171">    - 2026-12-15T08:07:33.375Z</tspan></text>
-<text x="26" y="614" xml:space="preserve" style="animation:l24 21s infinite both"><tspan fill="#4ade80">    + 2026-12-15T08:14:17.832Z</tspan></text>
+<text x="26" y="592" xml:space="preserve" style="animation:l23 21s infinite both"><tspan fill="#f87171">    - 2026-12-15T08:34:27.501Z</tspan></text>
+<text x="26" y="614" xml:space="preserve" style="animation:l24 21s infinite both"><tspan fill="#4ade80">    + 2026-12-15T08:41:11.573Z</tspan></text>
 <text x="26" y="636" xml:space="preserve" style="animation:l25 21s infinite both"><tspan fill="#cbd5e1">  updatedAt</tspan></text>
-<text x="26" y="658" xml:space="preserve" style="animation:l26 21s infinite both"><tspan fill="#f87171">    - 2026-12-15T08:07:33.375Z</tspan></text>
-<text x="26" y="680" xml:space="preserve" style="animation:l27 21s infinite both"><tspan fill="#4ade80">    + 2026-12-15T08:14:17.832Z</tspan></text>
+<text x="26" y="658" xml:space="preserve" style="animation:l26 21s infinite both"><tspan fill="#f87171">    - 2026-12-15T08:34:27.501Z</tspan></text>
+<text x="26" y="680" xml:space="preserve" style="animation:l27 21s infinite both"><tspan fill="#4ade80">    + 2026-12-15T08:41:11.573Z</tspan></text>
 <text x="26" y="724" xml:space="preserve" style="animation:l29 21s infinite both"><tspan fill="#64748b">$ </tspan><tspan fill="#38bdf8">priorstate </tspan><tspan fill="#e2e8f0">verify</tspan></text>
 <text x="26" y="746" xml:space="preserve" style="animation:l30 21s infinite both"><tspan fill="#cbd5e1">Checked 2 run(s) and 702 file(s).</tspan></text>
 <text x="26" y="768" xml:space="preserve" style="animation:l31 21s infinite both"><tspan fill="#4ade80">No problems found.</tspan></text>

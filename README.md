@@ -139,6 +139,33 @@ node dist/main.js export hubspot --at 2026-12-08T06:00:00Z > before.jsonl
   <img src="assets/flow.svg" width="920" alt="Pipeline: the vendor API is read by a connector, written to a store you own as write-once encrypted versions, examined by detectors for mass deletes and bulk overwrites, and reported as a webhook, a run report and exit code 2.">
 </p>
 
+### What an alert looks like
+
+When a detector fires, this is the request that goes to your webhook —
+captured from a real delivery, not written by hand
+([full example, with the run report](assets/example-alert.md)):
+
+```json
+{
+  "text": "[WARNING] hubspot: 1 finding in run 2026-12-15T08-40-36Z\n\n• [warning] 81 of 400 deals (20%) are gone since the last run...",
+  "runId": "2026-12-15T08-40-36Z",
+  "connector": "hubspot",
+  "status": "complete",
+  "findings": [
+    {
+      "detector": "mass-deletion",
+      "severity": "warning",
+      "summary": "81 of 400 deals (20%) are gone since the last run: 81 confirmed deleted, 0 no longer listed.",
+      "evidence": { "deleted": 81, "totalBefore": 400, "share": 0.2025, "triggeredBy": "share" },
+      "examples": ["deals-320", "deals-321", "deals-322"]
+    }
+  ]
+}
+```
+
+Counts, field names, actor labels and record ids. **No field values, ever** —
+so an alert can go to a shared channel without carrying your CRM into it.
+
 **Only the last box leaves your machine**, and only if you configure a webhook.
 Findings carry counts, field names and hashes — never the values themselves —
 so an alert can go to a Slack channel without carrying your CRM into it.

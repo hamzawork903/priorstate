@@ -84,8 +84,13 @@ re-run it so the picture keeps matching the tool:
 npx tsx scripts/demo-capture.ts
 ```
 
-It refuses to write anything containing a local filesystem path, since the
-store it uses lives in a temp directory named after whoever ran it.
+The same script also writes `assets/example-alert.md`: it stands up an HTTP
+server on loopback, points the tool's webhook at it, and records the request
+that arrives. That file is therefore the payload the tool really sends, not a
+description of one.
+
+Both refuse to write anything containing a local filesystem path, since the
+store they use lives in a temp directory named after whoever ran them.
 
 `assets/banner.svg` and `assets/flow.svg` are hand-written. All three are
 self-contained: no external fonts, no network requests, and a

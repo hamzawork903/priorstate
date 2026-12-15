@@ -10,7 +10,28 @@ Nothing is released yet. The storage format is documented in
 [FORMAT.md](FORMAT.md) and is at version 1, but it may still change before
 v0.1.0; when it does, the change will be listed here.
 
+### Changed
+
+- **Renamed from `saas-backup` to `priorstate`.** The old name was generic
+  enough to be unsearchable, overclaimed by implying SaaS in general when the
+  tool covers two applications, and described the uninteresting half. The new
+  name is the question the tool answers. The package, its `bin`, the default
+  config filename (`priorstate.json`), the Docker image and every document
+  moved with it.
+- **The README was rebuilt around scanning rather than reading.** A commands
+  table, a table of what each connector covers, and configuration folded into
+  collapsed sections. No limit was softened: "What it does not do" keeps every
+  item and now says why it exists.
+
 ### Added
+
+- **A first live run against a real account.** On 11 December 2026 the HubSpot
+  connector ran against a real portal: credentials, a first backup, an
+  incremental second run that wrote no duplicate versions, configuration
+  snapshots and `verify` all behaved. HubSpot's new service keys, which have
+  replaced private apps on newer accounts, authenticate exactly like the
+  tokens they replace, so no code changed. The portal held two companies and
+  nothing else, so no detector has yet fired against real data.
 
 - **An illustrated README.** A banner, an animated terminal and a diagram of
   the pipeline, all as self-contained SVGs under `assets/` — no external
