@@ -22,3 +22,8 @@ git config --unset core.hooksPath
 
 `pre-push` takes about a minute. It exists because GitHub Actions is not
 running for this repository, so nothing downstream catches a failure.
+
+It skips the checks when a push only deletes refs — removing a merged branch
+does not need the test suite. If it cannot tell what is being pushed, it runs
+them anyway: skipping is only right when it positively saw refs and every one
+was a deletion.
