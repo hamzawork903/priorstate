@@ -25,19 +25,14 @@
 
 ---
 
-> [!WARNING]
-> **In development. Not released, and not yet trustworthy as your only copy.**
-> The connectors, detectors and CLI work and are covered by 452 tests against
-> fake HubSpot and Jira APIs. One live HubSpot run happened on 11 December
-> 2026 against a nearly empty portal. There is no live Jira run, no live S3
-> run, no run large enough to fire a detector, and CI has never started.
-> Read [What it does not do](#what-it-does-not-do) before relying on it.
-
 **`priorstate` answers one question: what did this record look like before?**
 
 It copies your HubSpot and Jira Cloud data into storage you own, keeps every
 version of every record, and tells you when a run looks like someone deleted
 or overwrote data in bulk.
+
+<sub><b>Status:</b> v0.1 in development · no restore yet · 452 tests ·
+<a href="#what-it-does-not-do">read the limits</a> before making it your only copy.</sub>
 
 ---
 
@@ -303,7 +298,7 @@ none, because you stop checking.
 - [ ] A real HubSpot run with enough data to exercise the detectors
 - [ ] A run against a real Jira site
 - [ ] A run against a real S3 bucket
-- [ ] One green CI run — GitHub Actions has never started here ([why](PLAN.md))
+- [ ] One green CI run — the workflow starts, but jobs are not being allocated a runner ([why](PLAN.md))
 
 ---
 
