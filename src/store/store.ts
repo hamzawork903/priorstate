@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import type { Backend } from "./backend.js";
 import { NotFoundError } from "./backend.js";
 import type { Cipher } from "./cipher.js";
@@ -32,6 +34,46 @@ import {
 } from "../core/paths.js";
 
 const STORE_INFO_PATH = "store.json";
+
+/**
+ * What every store carries so it can be read without this tool.
+ *
+ * FORMAT.md promises both of these, in as many words: that a copy of the
+ * specification is written into every store, and that a dependency-free
+ * reader ships alongside it. A promise a store does not keep is worse than
+ * one never made, because the person relying on it finds out at the moment
+ * they need it most. So these are copied in at creation, from the installed
+ * package, and a store is not considered created until they are there.
+ *
+ * `source` is resolved from this module, which puts the package root two
+ * levels up from both `src/store/` and `dist/store/`.
+ */
+const SELF_DESCRIBING_FILES: readonly { source: string; path: string }[] = [
+  { source: "FORMAT.md", path: "FORMAT.md" },
+  { source: "examples/read-store.mjs", path: "read-store.mjs" },
+];
+
+async function writeSelfDescribingFiles(backend: Backend): Promise<void> {
+  for (const file of SELF_DESCRIBING_FILES) {
+    const from = fileURLToPath(new URL(`../../${file.source}`, import.meta.url));
+    let bytes: Buffer;
+    try {
+      bytes = await readFile(from);
+    } catch (error) {
+      // A packaging mistake, not a user error. Saying so plainly beats
+      // creating a store that silently fails the promise FORMAT.md makes.
+      throw new Error(
+        `cannot write ${file.path} into the store: ${file.source} is missing from this ` +
+          `installation (looked in ${from}). The storage format requires every store to ` +
+          `carry its own specification and reader.`,
+        { cause: error },
+      );
+    }
+    // Never encrypted: these are what someone reads *before* they can decrypt
+    // anything, and they contain nothing of the account's.
+    await backend.putIfAbsent(file.path, bytes);
+  }
+}
 
 function statePath(connector: string): string {
   return joinPath("state", `${encodeSegment(connector)}.json`);
@@ -108,6 +150,9 @@ export class Store {
     if (!written) {
       throw new StoreExistsError(`a store already exists at ${backend.description}`);
     }
+
+    await writeSelfDescribingFiles(backend);
+
     return new Store(backend, cipher, info);
   }
 

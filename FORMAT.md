@@ -4,7 +4,9 @@
 
 This specification exists so that a backup made by this tool can be read **without** this tool. If the project is abandoned, anyone with the files, this document and the standard `age` program can recover every record.
 
-A copy of this file is written into every store when it is created.
+A copy of this file is written into every store when it is created, together with
+`read-store.mjs`, a dependency-free reader described at the end of this document.
+A store therefore carries everything needed to read it.
 
 ## Principles
 
@@ -19,6 +21,7 @@ A copy of this file is written into every store when it is created.
 ```
 <store root>/
   FORMAT.md
+  read-store.mjs
   store.json
   lock.json                      present only while a run is in progress
   records/<connector>/<type>/<id>/<fetchedAt>.json[.age]
@@ -32,7 +35,7 @@ A copy of this file is written into every store when it is created.
   state/<connector>.json
 ```
 
-The `.age` suffix is present when encryption is on (the default). `store.json`, `lock.json`, `state/*.json`, `prunes/*.json` and everything under `runs/` are never encrypted: they hold counts, ids, checksums and timestamps, not record contents.
+The `.age` suffix is present when encryption is on (the default). `FORMAT.md`, `read-store.mjs`, `store.json`, `lock.json`, `state/*.json`, `prunes/*.json` and everything under `runs/` are never encrypted: they hold counts, ids, checksums and timestamps, not record contents.
 
 ### Path encoding
 
@@ -185,7 +188,32 @@ age -d -i /path/to/private-key.txt records/hubspot/deal/18446744073709551616/202
 3. Decrypt a version file with `age` if encrypted; the result is JSON.
 4. `data` holds the vendor's own record. `attachments[].sha256` points into `blobs/`.
 
-A short, dependency-free reader script will ship in `examples/` and is covered by the test suite, so the instructions above stay true.
+### The reader script
+
+Those four steps are implemented in `read-store.mjs`, which every store carries a
+copy of, and which also lives in [`examples/`](examples/) in the source
+repository. It uses nothing but Node's own modules: no `npm install`, no build
+step, no dependency that can rot. It only reads.
+
+```sh
+node read-store.mjs <store> types
+node read-store.mjs <store> ids <connector> <type>
+node read-store.mjs <store> versions <connector> <type> <id>
+node read-store.mjs <store> get <connector> <type> <id> [--at <ISO 8601>]
+node read-store.mjs <store> export <connector> [--type <type>] [--at <ISO 8601>]
+```
+
+`--at` is the part that matters: it reads the store as it stood at that moment,
+by taking the newest version written at or before it.
+
+The script does not decrypt. Re-implementing age would be neither short nor
+dependency-free, so on an encrypted file it prints the exact `age -d -i` command
+to run instead of guessing.
+
+It is covered by the test suite, which builds stores with this project's own
+storage layer and then drives the script as a separate process — including the
+copy found inside the store. So the instructions above stay true rather than
+merely having been true once.
 
 ## Compatibility
 

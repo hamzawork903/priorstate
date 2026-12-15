@@ -126,7 +126,12 @@ node dist/main.js export hubspot --at 2026-12-08T06:00:00Z > before.jsonl
 **And underneath:**
 
 - **Write-once versions.** A new version is written only when a record's content actually changes. Nothing is ever overwritten in place.
-- **Plain JSON, [documented layout](FORMAT.md).** Local disk or any S3-compatible bucket. Readable without this tool.
+- **Plain JSON, [documented layout](FORMAT.md).** Local disk or any S3-compatible bucket.
+- **Every store carries its own reader.** A copy of the format specification and a
+  dependency-free [`read-store.mjs`](examples/) are written into the store when it is
+  created. If this project disappears, your backup is still readable with Node and
+  nothing else — and that script is covered by the test suite, including the copy
+  found inside the store.
 - **Content-addressed attachments.** One file attached to twenty issues costs one copy, and is never downloaded twice.
 - **[age](https://age-encryption.org) encryption.** The backup host holds only the public key — it can write backups but cannot read old ones.
 - **Five detectors.** Mass deletion, bulk overwrite, unusual volume, actor spikes, and the backup's own health. One alert per incident, not per run.

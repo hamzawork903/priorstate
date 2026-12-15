@@ -29,6 +29,9 @@ ENV NODE_ENV=production
 COPY --from=build /build/node_modules ./node_modules
 COPY --from=build /build/dist ./dist
 COPY package.json README.md FORMAT.md LICENSE ./
+# Every store is created carrying its own specification and reader, so the
+# image must hold both or `init` fails.
+COPY examples ./examples
 
 # The store and the config are mounted in, and the container writes only to
 # the store. Running as the existing unprivileged node user means a bug here
