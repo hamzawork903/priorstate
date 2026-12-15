@@ -465,9 +465,22 @@ export class JiraConnector implements Connector {
     const clauses: string[] = [];
     if (this.#projects.length > 0) clauses.push(`project in (${this.#projects.join(", ")})`);
     if (updatedFrom !== null) clauses.push(`updated >= "${updatedFrom}"`);
+
+    // Jira Cloud refuses a query with no restriction at all on
+    // `/rest/api/3/search/jql`: "Unbounded JQL queries are not allowed here."
+    // That is exactly what a first run on a config with no project list would
+    // otherwise send, so it failed against every real site while passing
+    // against the fake. Every issue belongs to a project, so this matches
+    // everything and changes no result; it only satisfies the rule. Confirmed
+    // accepted by a live site on 15 December 2026, as were `created >=` and
+    // `issuekey is not EMPTY`; this one was chosen because it involves no date
+    // and so cannot interact with the timezone and minute-precision handling
+    // above.
+    if (clauses.length === 0) clauses.push("project is not EMPTY");
+
     // Ascending, so an interrupted read resumes from the oldest change not yet
     // stored rather than starting over at the newest.
-    return `${clauses.join(" AND ")}${clauses.length === 0 ? "" : " "}ORDER BY ${orderBy} ASC`;
+    return `${clauses.join(" AND ")} ORDER BY ${orderBy} ASC`;
   }
 
   async #search(request: SearchRequest): Promise<SearchResponse> {

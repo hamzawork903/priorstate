@@ -15,7 +15,7 @@ be claimed without.
 | Stage 0: before code | **Done.** DESIGN.md section 18 worked through; two findings changed the project, see below |
 | Stage 1: v0.1 | **Done; first live HubSpot run 11 Dec 2026.** Store, encryption, HubSpot connector, run loop, five detectors, reports, webhook alerts, S3 backend, CLI, Docker image, 365 tests |
 | Going public | Not started. gitleaks runs on every commit and over history in CI; `CONTRIBUTING.md`, `SECURITY.md` and issue templates are written |
-| Stage 2: v0.2 Jira | **Code done, live test outstanding.** Jira connector with a fake Jira site, attachments, configuration snapshots, `diff` and `export`, 428 tests |
+| Stage 2: v0.2 Jira | **Done; first live Jira run 15 Dec 2026.** Jira connector with a fake Jira site, attachments, configuration snapshots, `diff` and `export`. The live run found one real bug, now fixed |
 
 ### Open problem: GitHub Actions is never given a runner
 
@@ -45,9 +45,10 @@ quoted anywhere was produced locally.
 
 Three things are not done and cannot be done here:
 
-- **A run against a real Jira site.** Needs an Atlassian account and an API
-  token. Two Jira behaviours the documentation does not settle are coded
-  defensively rather than assumed; see DESIGN.md items 15 to 18.
+- ~~**A run against a real Jira site.**~~ Done, 15 December 2026, against a
+  site holding 2 projects and 12 issues. It earned its place immediately: the
+  connector could not read any real site at all. See "What the live Jira run
+  found" below.
 
 - **A real HubSpot run big enough to mean something.** Done once, on
   11 December 2026, against a portal holding two companies: `check`, a first
@@ -148,7 +149,44 @@ builds, passes 451 tests, and runs `example-config`, `keygen`, `init`, `runs`,
 | 8 | Jira fake server: `search/jql` with `nextPageToken`, minute-level JQL dates, changelog, attachments | Done |
 | 9 | Jira connector: incremental search with overlap, issue fields, comments, worklogs, links | Done |
 | 10 | Changelog (bulk fetch with per-issue fallback), attachments as blobs, full id listing and "missing" detection | Done. Audit-record confirmation was dropped: it is Premium-only and would make the tool's honesty about deletions depend on the plan someone is paying for |
-| 11 | `diff` and `export`. Live test against a free Jira site with synthetic issues. Docs. **v0.2.0** | `diff`, `export` and docs done; the live test is still outstanding |
+| 11 | `diff` and `export`. Live test against a free Jira site with synthetic issues. Docs. **v0.2.0** | Done, including the live test on 15 December 2026 |
+
+### What the live Jira run found
+
+Run on 15 December 2026 against a real Atlassian site with 2 projects and 12
+issues. `check`, a first backup, an incremental second backup and `verify` all
+ran. Counts: 12 issue versions written, 7 configuration snapshots, 3
+attachment blobs, 2 issues carrying links. The second run wrote nothing, which
+is what an incremental run should do when nothing changed. `verify` checked 2
+runs and 22 files and found no problems.
+
+It found one real bug, and it was not a small one:
+
+**The connector could not read any real Jira site.** A first run with no
+project list in the config built the query `ORDER BY updated ASC` and nothing
+else. Jira Cloud refuses that on `/rest/api/3/search/jql`: *"Unbounded JQL
+queries are not allowed here."* Every real first run on a default config would
+have failed. The fake Jira server accepted it, so 39 Jira tests passed against
+a connector that could not do its job.
+
+The fake's own documentation said why this was possible: *"a fake that is more
+permissive than Jira lets the connector learn a query that would fail against
+a real site."* It enforced every rule except this one.
+
+Fixed by adding `project is not EMPTY` when there is no other restriction —
+every issue is in a project, so it matches everything and changes no result.
+`created >= "1970/01/01"` and `issuekey is not EMPTY` were also confirmed
+accepted by the live site; this one was chosen because it involves no date and
+so cannot interact with the timezone and minute-precision handling. The fake
+now rejects an unbounded query with Atlassian's own message, which turns every
+other Jira test into a guard against this returning.
+
+Two things were checked and are not bugs. The stored records carry no
+changelog, because the changelog is fetched only for issues a detector flags,
+for actor attribution, and nothing claims otherwise. And
+`/rest/api/3/changelog/bulkfetch` — marked experimental, and the reason the
+per-issue fallback exists — is present on the live site and returns exactly
+the shape the parser reads, with `accountType: "atlassian"` mapping to `user`.
 
 Two things came out of this stage that were not planned. The run loop never
 stored attachments or configuration, though the format spec described both, so
