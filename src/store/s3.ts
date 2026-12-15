@@ -2,7 +2,7 @@
  * An S3-compatible bucket as a store backend.
  *
  * Works against AWS S3 and against anything that speaks the same API, such as
- * MinIO, Garage, Ceph, Backblaze B2's S3 endpoint or Cloudflare R2. Those are
+ * Garage, Ceph, Backblaze B2's S3 endpoint or Cloudflare R2. Those are
  * the interesting targets: a backup you keep in the same account as the thing
  * you are backing up is not much of a backup.
  *

@@ -59,7 +59,7 @@ export const s3StoreSchema = z.object({
   region: z.string().min(1),
   /** One bucket can hold several stores, each under its own prefix. */
   prefix: z.string().optional(),
-  /** For a non-AWS endpoint such as MinIO, Garage, Wasabi or R2. */
+  /** For a non-AWS endpoint such as Garage, Ceph, Wasabi or R2. */
   endpoint: z.string().url().optional(),
   /** Most non-AWS endpoints need path-style addressing. */
   forcePathStyle: z.boolean().optional(),
