@@ -101,22 +101,39 @@ export function isEmpty(value: unknown): boolean {
  * Leaf values by dot path. Objects recurse; arrays and primitives are leaves.
  *
  * A key containing a dot would make an ambiguous path, so it is escaped.
+ *
+ * `prefix` is `undefined` at the root and a string everywhere below it. It
+ * used to be `""` at the root, which is a path a record can really have: JSON
+ * allows `""` as a key, so `{"": false}` produced the empty path, was taken
+ * for the root, and was dropped. It flattened to nothing, exactly like `{}`,
+ * and `diffFields` reported no change between them. `{"": {a: 1}}` collided
+ * with `{a: 1}` the same way. A backup tool that says "nothing changed" about
+ * a record that did change is failing at the one thing it exists to do, so
+ * the root is now marked by a value no key can produce.
+ *
+ * Found by the property test below it, which asserts that a moved content
+ * hash always yields at least one field change. fast-check draws a new seed
+ * each run, so this sat latent until a run happened to generate `""` as a key.
  */
-export function flatten(value: unknown, prefix = "", into = new Map<string, unknown>()): Map<string, unknown> {
+export function flatten(
+  value: unknown,
+  prefix?: string,
+  into = new Map<string, unknown>(),
+): Map<string, unknown> {
   if (value === null || typeof value !== "object" || Array.isArray(value)) {
-    if (prefix !== "") into.set(prefix, value);
+    if (prefix !== undefined) into.set(prefix, value);
     return into;
   }
 
   const record = value as Record<string, unknown>;
   const keys = Object.keys(record);
-  if (keys.length === 0 && prefix !== "") {
+  if (keys.length === 0 && prefix !== undefined) {
     into.set(prefix, value);
     return into;
   }
 
   for (const key of keys) {
-    const path = prefix === "" ? escapeKey(key) : `${prefix}.${escapeKey(key)}`;
+    const path = prefix === undefined ? escapeKey(key) : `${prefix}.${escapeKey(key)}`;
     flatten(record[key], path, into);
   }
   return into;
