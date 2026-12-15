@@ -50,8 +50,11 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "secrets": "node scripts/secret-scan.mjs",
+    "hooks:install": "git config core.hooksPath scripts/hooks",
     "test:watch": "vitest",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "ci": "npm run typecheck && npm run lint && npm run test && npm run secrets"
   },
   "dependencies": {
     "age-encryption": "^0.3.1",

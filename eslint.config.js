@@ -33,12 +33,14 @@ export default tseslint.config(
     rules: { "no-restricted-globals": "off" },
   },
   {
-    // The reader script in `examples/` is deliberately plain JavaScript with
-    // no dependencies and no build step, because that is the whole claim it
-    // exists to demonstrate: a store can be read without this project. So it
-    // sits outside the TypeScript project and the type-aware rules have no
-    // types for it. It still gets the ordinary JavaScript rules.
-    files: ["examples/**/*.mjs"],
+    // Plain JavaScript, outside the TypeScript project, so the type-aware
+    // rules have no types for it. It still gets the ordinary JavaScript rules.
+    //
+    // `examples/` is plain on purpose: a store being readable with no
+    // dependencies and no build step is the claim that script exists to
+    // demonstrate. `scripts/secret-scan.mjs` is plain so it runs from a git
+    // hook without a build, in a clone that may not have been built yet.
+    files: ["examples/**/*.mjs", "scripts/**/*.mjs"],
     extends: [tseslint.configs.disableTypeChecked],
     languageOptions: {
       parserOptions: { projectService: false, project: null },

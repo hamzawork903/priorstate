@@ -1,0 +1,35 @@
+#!/bin/sh
+# Keep a broken main from ever being pushed.
+#
+# GitHub Actions is not running for this repository, so nothing downstream
+# will catch a failure. This is the last gate. It runs the type checker, the
+# linter and the full test suite, which takes about a minute.
+#
+# To push anyway, knowingly: git push --no-verify
+set -e
+
+# Git feeds the refs being pushed on stdin, one per line:
+#   <local ref> <local sha> <remote ref> <remote sha>
+# A deletion has no local commit, so its local sha is all zeros and its local
+# ref is "(delete)". Running a minute of tests to remove a merged branch is
+# pure cost, so skip when every ref being pushed is a deletion.
+# Read nothing at all and the checks still run: skipping is only ever right
+# when we positively saw refs and every one of them was a deletion.
+saw=""
+work=""
+while read -r _local_ref local_sha _remote_ref _remote_sha; do
+  [ -z "$local_sha" ] && continue
+  saw="yes"
+  case "$local_sha" in
+    *[!0]*) work="yes" ;;
+  esac
+done
+
+if [ -n "$saw" ] && [ -z "$work" ]; then
+  echo "pre-push: nothing but deletions; skipping checks."
+  exit 0
+fi
+
+cd "$(git rev-parse --show-toplevel)"
+echo "pre-push: running npm run check ..."
+npm run --silent check
